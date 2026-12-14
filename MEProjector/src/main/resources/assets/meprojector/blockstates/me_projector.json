@@ -1,0 +1,57 @@
+{
+  "variants": {
+    "facing=up,screen=south": {
+      "model": "meprojector:block/me_projector"
+    },
+    "facing=up,screen=west": {
+      "model": "meprojector:block/me_projector",
+      "y": 90
+    },
+    "facing=up,screen=north": {
+      "model": "meprojector:block/me_projector",
+      "y": 180
+    },
+    "facing=up,screen=east": {
+      "model": "meprojector:block/me_projector",
+      "y": 270
+    },
+    "facing=down,screen=south": {
+      "model": "meprojector:block/me_projector",
+      "x": 180,
+      "y": 180
+    },
+    "facing=down,screen=west": {
+      "model": "meprojector:block/me_projector",
+      "x": 180,
+      "y": 270
+    },
+    "facing=down,screen=north": {
+      "model": "meprojector:block/me_projector",
+      "x": 180
+    },
+    "facing=down,screen=east": {
+      "model": "meprojector:block/me_projector",
+      "x": 180,
+      "y": 90
+    },
+    "facing=north": {
+      "model": "meprojector:block/me_projector",
+      "x": 90
+    },
+    "facing=east": {
+      "model": "meprojector:block/me_projector",
+      "x": 90,
+      "y": 90
+    },
+    "facing=south": {
+      "model": "meprojector:block/me_projector",
+      "x": 90,
+      "y": 180
+    },
+    "facing=west": {
+      "model": "meprojector:block/me_projector",
+      "x": 90,
+      "y": 270
+    }
+  }
+}

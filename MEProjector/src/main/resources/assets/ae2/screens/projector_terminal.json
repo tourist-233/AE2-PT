@@ -1,0 +1,12 @@
+{
+  "includes": [
+    "common/common.json"
+  ],
+  "widgets": {
+    "scrollbar": {
+      "left": 134,
+      "top": 21,
+      "height": 178
+    }
+  }
+}

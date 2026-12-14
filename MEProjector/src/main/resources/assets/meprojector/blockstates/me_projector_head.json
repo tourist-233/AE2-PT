@@ -1,0 +1,391 @@
+{
+  "multipart": [
+    {
+      "when": {
+        "facing": "up",
+        "screen": "south"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_head"
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "screen": "south",
+        "active": "false"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_screen"
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "screen": "south",
+        "active": "true"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_screen_on"
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "screen": "west"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_head",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "screen": "west",
+        "active": "false"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_screen",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "screen": "west",
+        "active": "true"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_screen_on",
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "screen": "north"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_head",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "screen": "north",
+        "active": "false"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_screen",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "screen": "north",
+        "active": "true"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_screen_on",
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "screen": "east"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_head",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "screen": "east",
+        "active": "false"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_screen",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "up",
+        "screen": "east",
+        "active": "true"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_screen_on",
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "screen": "south"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_head",
+        "x": 180,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "screen": "south",
+        "active": "false"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_screen",
+        "x": 180,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "screen": "south",
+        "active": "true"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_screen_on",
+        "x": 180,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "screen": "west"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_head",
+        "x": 180,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "screen": "west",
+        "active": "false"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_screen",
+        "x": 180,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "screen": "west",
+        "active": "true"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_screen_on",
+        "x": 180,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "screen": "north"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_head",
+        "x": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "screen": "north",
+        "active": "false"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_screen",
+        "x": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "screen": "north",
+        "active": "true"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_screen_on",
+        "x": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "screen": "east"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_head",
+        "x": 180,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "screen": "east",
+        "active": "false"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_screen",
+        "x": 180,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "down",
+        "screen": "east",
+        "active": "true"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_screen_on",
+        "x": 180,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "north"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_head",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "active": "false"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_screen",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "north",
+        "active": "true"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_screen_on",
+        "x": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_head",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "active": "false"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_screen",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "east",
+        "active": "true"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_screen_on",
+        "x": 90,
+        "y": 90
+      }
+    },
+    {
+      "when": {
+        "facing": "south"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_head",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "active": "false"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_screen",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "south",
+        "active": "true"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_screen_on",
+        "x": 90,
+        "y": 180
+      }
+    },
+    {
+      "when": {
+        "facing": "west"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_head",
+        "x": 90,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "active": "false"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_screen",
+        "x": 90,
+        "y": 270
+      }
+    },
+    {
+      "when": {
+        "facing": "west",
+        "active": "true"
+      },
+      "apply": {
+        "model": "meprojector:block/me_projector_screen_on",
+        "x": 90,
+        "y": 270
+      }
+    }
+  ]
+}

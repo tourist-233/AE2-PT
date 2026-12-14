@@ -1,0 +1,114 @@
+package com.meprojector.server;
+
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
+
+import com.meprojector.blockentity.MeProjectorBlockEntity;
+import com.meprojector.menu.ProjectorTerminalMenu;
+import com.meprojector.network.ClientboundProjectorStatusPayload;
+
+import appeng.menu.MenuOpener;
+import appeng.menu.locator.MenuLocators;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.server.ServerStoppedEvent;
+import net.neoforged.neoforge.event.tick.ServerTickEvent;
+import net.neoforged.neoforge.network.PacketDistributor;
+
+/**
+ * 跟踪所有已加载的投影仪，并把「玩家背包是否该被替换」的状态推给客户端。
+ * 状态以服务端为准：客户端只负责在状态为真时拦截背包界面。
+ */
+public final class ProjectorTracker {
+
+    /** 触发范围（格）。超出后玩家看到的是原版背包。 */
+    public static final double RANGE = 32.0;
+
+    private static final int SYNC_INTERVAL_TICKS = 10;
+
+    private static final Set<MeProjectorBlockEntity> PROJECTORS = ConcurrentHashMap.newKeySet();
+    private static final Map<UUID, Boolean> LAST_ACTIVE = new ConcurrentHashMap<>();
+
+    public static void track(MeProjectorBlockEntity projector) {
+        PROJECTORS.add(projector);
+    }
+
+    public static void untrack(MeProjectorBlockEntity projector) {
+        PROJECTORS.remove(projector);
+    }
+
+    public static void onServerTick(ServerTickEvent.Post event) {
+        MinecraftServer server = event.getServer();
+        if (server.getTickCount() % SYNC_INTERVAL_TICKS != 0) {
+            return;
+        }
+
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            boolean active = findActiveProjector(player) != null;
+            Boolean previous = LAST_ACTIVE.put(player.getUUID(), active);
+            if (previous == null || previous != active) {
+                PacketDistributor.sendToPlayer(player, new ClientboundProjectorStatusPayload(active));
+            }
+        }
+    }
+
+    public static void onPlayerLoggedIn(PlayerEvent.PlayerLoggedInEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            // 登录后由下一次同步重新判定并下发，避免沿用上一局的状态。
+            LAST_ACTIVE.remove(player.getUUID());
+        }
+    }
+
+    public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            LAST_ACTIVE.remove(player.getUUID());
+        }
+    }
+
+    /** 切换存档或关闭服务器时清空，避免静态表残留上一局的对象。 */
+    public static void onServerStopped(ServerStoppedEvent event) {
+        PROJECTORS.clear();
+        LAST_ACTIVE.clear();
+    }
+
+    /** 返回玩家附近最近的、已接入频道并供电的投影仪；没有则返回 null。 */
+    public static MeProjectorBlockEntity findActiveProjector(ServerPlayer player) {
+        MeProjectorBlockEntity nearest = null;
+        double nearestDistanceSq = RANGE * RANGE;
+
+        for (MeProjectorBlockEntity projector : PROJECTORS) {
+            if (projector.isRemoved() || projector.getLevel() != player.level()) {
+                continue;
+            }
+            if (!projector.isOperational()) {
+                continue;
+            }
+
+            double distanceSq = projector.getBlockPos().distSqr(player.blockPosition());
+            if (distanceSq <= nearestDistanceSq) {
+                nearestDistanceSq = distanceSq;
+                nearest = projector;
+            }
+        }
+
+        return nearest;
+    }
+
+    /** 打开玩家附近投影仪的 ME 合成终端界面。返回是否成功打开。 */
+    public static boolean openTerminal(ServerPlayer player) {
+        MeProjectorBlockEntity projector = findActiveProjector(player);
+        if (projector == null) {
+            return false;
+        }
+
+        // 客户端定位菜单宿主依赖区块已加载，先确保目标区块在服务端存在。
+        player.level().getChunkAt(projector.getBlockPos());
+        return MenuOpener.open(ProjectorTerminalMenu.TYPE, player, MenuLocators.forBlockEntity(projector));
+    }
+
+    private ProjectorTracker() {
+    }
+}

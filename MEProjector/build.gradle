@@ -1,0 +1,146 @@
+plugins {
+    id 'java-library'
+    id 'net.neoforged.moddev' version '2.0.144'
+}
+
+tasks.named('wrapper', Wrapper).configure {
+    distributionType = Wrapper.DistributionType.BIN
+}
+
+version = mod_version
+group = mod_group_id
+
+repositories {
+    // 容器内 maven.neoforged.net 只有 AAAA 记录且没有 IPv6 出口，USTC 的 bmclapi 镜像同步了
+    // NeoForged 的 maven，放在最前面保证本地能解析；其它环境仍会命中官方仓库。
+    maven {
+        name = "NeoForgedMirror"
+        url = "https://mirrors.ustc.edu.cn/bmclapi/"
+        content {
+            includeGroup "net.neoforged"
+            includeGroup "net.neoforged.fancymodloader"
+            includeGroup "net.neoforged.jarjar"
+            includeGroup "cpw.mods"
+        }
+    }
+
+    // Minecraft's library mirror has no aarch64 natives, so LWJGL must always come from Central.
+    exclusiveContent {
+        forRepository {
+            mavenCentral()
+        }
+        filter {
+            includeGroup "org.lwjgl"
+        }
+    }
+
+    mavenCentral()
+
+    maven {
+        name = "ModMaven"
+        url = "https://modmaven.dev/"
+        content {
+            includeGroup "appeng"
+        }
+    }
+    exclusiveContent {
+        forRepository {
+            maven {
+                name = "BlameJared"
+                url = "https://maven.blamejared.com/"
+            }
+        }
+        filter {
+            includeGroup "mezz.jei"
+        }
+    }
+    maven {
+        name = "CurseMaven"
+        url = "https://www.cursemaven.com"
+        content {
+            includeGroup "curse.maven"
+        }
+    }
+}
+
+base {
+    archivesName = mod_id
+}
+
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+
+neoForge {
+    version = project.neo_version
+
+    runs {
+        client {
+            client()
+        }
+
+        server {
+            server()
+            programArgument '--nogui'
+        }
+
+        configureEach {
+            systemProperty 'forge.logging.markers', 'REGISTRIES'
+            logLevel = org.slf4j.event.Level.INFO
+        }
+    }
+
+    mods {
+        "${mod_id}" {
+            sourceSet(sourceSets.main)
+        }
+    }
+}
+
+configurations {
+    runtimeClasspath.extendsFrom localRuntime
+}
+
+dependencies {
+    compileOnly "mezz.jei:jei-1.21.1-common-api:${jei_version}"
+
+    // AE2 是必需依赖：compileOnly 让模组 jar 不捆绑 AE2，runtimeOnly 让开发环境能跑。
+    compileOnly "curse.maven:applied-energistics-2-223794:7027323"
+    runtimeOnly "curse.maven:applied-energistics-2-223794:7027323"
+    compileOnly "curse.maven:guideme-1173950:7127444"
+    runtimeOnly "curse.maven:guideme-1173950:7127444"
+
+    // Minecraft's LWJGL dependency only carries x64 natives, but this container is aarch64.
+    if (System.getProperty("os.arch") in ["aarch64", "arm64"]) {
+        ["lwjgl", "lwjgl-glfw", "lwjgl-opengl", "lwjgl-openal", "lwjgl-stb", "lwjgl-tinyfd", "lwjgl-jemalloc"].each { module ->
+            localRuntime("org.lwjgl:${module}:3.3.3") {
+                artifact {
+                    classifier = "natives-linux-arm64"
+                }
+            }
+        }
+    }
+}
+
+// Expands ${...} placeholders in the mod metadata template.
+var generateModMetadata = tasks.register("generateModMetadata", ProcessResources) {
+    var replaceProperties = [
+            minecraft_version      : minecraft_version,
+            minecraft_version_range: minecraft_version_range,
+            neo_version            : neo_version,
+            loader_version_range   : loader_version_range,
+            mod_id                 : mod_id,
+            mod_name               : mod_name,
+            mod_license            : mod_license,
+            mod_version            : mod_version,
+            ae2_version            : ae2_version,
+    ]
+    inputs.properties replaceProperties
+    expand replaceProperties
+    from "src/main/templates"
+    into "build/generated/sources/modMetadata"
+}
+sourceSets.main.resources.srcDir generateModMetadata
+neoForge.ideSyncTask generateModMetadata
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
