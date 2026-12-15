@@ -17,6 +17,7 @@ import net.neoforged.neoforge.network.handling.IPayloadContext;
 
 public record ClientboundPatternListPayload(int containerId, long providerId, Optional<Provider> provider)
         implements CustomPacketPayload {
+    public static final long RESET_VIEW = -1L;
     public static final Type<ClientboundPatternListPayload> TYPE = new Type<>(
             ResourceLocation.fromNamespaceAndPath(MeProjectorMod.MOD_ID, "pattern_list"));
     private static final StreamCodec<RegistryFriendlyByteBuf, PatternContainerGroup> GROUP_CODEC = StreamCodec.ofMember(

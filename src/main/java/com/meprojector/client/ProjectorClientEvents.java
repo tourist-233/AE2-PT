@@ -3,6 +3,7 @@ package com.meprojector.client;
 import com.meprojector.MeProjectorMod;
 import com.meprojector.network.ServerboundOpenTerminalPayload;
 
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -13,6 +14,22 @@ import net.neoforged.neoforge.network.PacketDistributor;
 
 @EventBusSubscriber(modid = MeProjectorMod.MOD_ID, value = Dist.CLIENT)
 public final class ProjectorClientEvents {
+    private static InventoryScreen fallback;
+
+    static void restoreInventory(Minecraft minecraft) {
+        if (!(minecraft.screen instanceof PendingProjectorScreen)) return;
+        if (minecraft.player == null || minecraft.player.containerMenu != minecraft.player.inventoryMenu) {
+            minecraft.setScreen(null);
+            return;
+        }
+        // 只跳过这一次恢复；不要禁用后续的投影仪检测。
+        fallback = new InventoryScreen(minecraft.player);
+        try {
+            minecraft.setScreen(fallback);
+        } finally {
+            fallback = null;
+        }
+    }
 
     /**
      * 拦截原版背包界面：状态为真时先把背包换成一个空界面占位，
@@ -20,7 +37,8 @@ public final class ProjectorClientEvents {
      */
     @SubscribeEvent
     public static void onScreenOpening(ScreenEvent.Opening event) {
-        if (!(event.getNewScreen() instanceof InventoryScreen) || !ClientProjectorState.isActive()) {
+        if (event.getNewScreen() == fallback || !(event.getNewScreen() instanceof InventoryScreen)
+                || !ClientProjectorState.isActive()) {
             return;
         }
 

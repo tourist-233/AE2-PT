@@ -13,10 +13,7 @@ public final class ClientProjectorHandler {
             return;
         }
 
-        Minecraft minecraft = Minecraft.getInstance();
-        if (minecraft.screen instanceof PendingProjectorScreen) {
-            minecraft.setScreen(null);
-        }
+        ProjectorClientEvents.restoreInventory(Minecraft.getInstance());
     }
 
     private ClientProjectorHandler() {

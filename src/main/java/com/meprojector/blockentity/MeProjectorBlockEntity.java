@@ -169,14 +169,10 @@ public class MeProjectorBlockEntity extends AENetworkedBlockEntity
     @Override
     public void addAdditionalDrops(Level level, BlockPos pos, List<ItemStack> drops) {
         super.addAdditionalDrops(level, pos, drops);
-        for (var inventory : List.of(encoding.getBlankPatternInv(), encoding.getEncodedPatternInv())) {
+        for (InternalInventory inventory : List.<InternalInventory>of(encoding.getBlankPatternInv(),
+                encoding.getEncodedPatternInv(), craftingGrid, upgrades)) {
             for (ItemStack stack : inventory) {
-                if (!stack.isEmpty()) drops.add(stack);
-            }
-        }
-        for (ItemStack stack : craftingGrid) {
-            if (!stack.isEmpty()) {
-                drops.add(stack);
+                if (!stack.isEmpty()) drops.add(stack.copy());
             }
         }
     }
@@ -184,6 +180,7 @@ public class MeProjectorBlockEntity extends AENetworkedBlockEntity
     @Override
     public void clearContent() {
         super.clearContent();
+        upgrades.clear();
         craftingGrid.clear();
         encoding.getBlankPatternInv().clear();
         encoding.getEncodedPatternInv().clear();

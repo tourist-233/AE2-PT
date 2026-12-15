@@ -49,8 +49,6 @@ import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.item.crafting.RecipeHolder;
 import net.minecraft.world.item.crafting.StonecutterRecipe;
 import net.minecraft.world.item.crafting.SingleRecipeInput;
-import net.minecraft.world.Container;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
@@ -70,6 +68,13 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
             .build("projector_terminal");
 
     private static final String MODE_ACTION = "ProjectorWorkstation";
+    private static final String PATTERN_VIEW_ACTION = "ProjectorPatternView";
+    private static final int PROVIDER_INTERVAL = 10;
+    // 仅共享本 tick 同一网络的机器列表，筛选、槽位与操作仍按菜单实时读取。
+    private static final Map<IGrid, List<PatternContainer>> PROVIDER_CACHE = new IdentityHashMap<>();
+    private boolean patternView;
+    private long lastProviderTick = Long.MIN_VALUE;
+    private ShowPatternProviders lastFilter;
     private static final String RENAME_ACTION = "ProjectorRename";
     private static final String STONE_ACTION = "ProjectorStoneRecipe";
     private static final String INPUTS_TO_ME_ACTION = "ProjectorInputsToME";
@@ -105,19 +110,18 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
                 if (mode != WorkstationMode.ENCODING && mode.name().equals(previous)) previousWorkstation = mode;
             }
         }
-        // 顺序与材质里的盔甲列一致：头、胸、腿、脚（背包索引 36~39）。
-        addSlot(new EquipmentItemSlot(playerInventory, player, EquipmentSlot.HEAD, 39));
-        addSlot(new EquipmentItemSlot(playerInventory, player, EquipmentSlot.CHEST, 38));
-        addSlot(new EquipmentItemSlot(playerInventory, player, EquipmentSlot.LEGS, 37));
-        addSlot(new EquipmentItemSlot(playerInventory, player, EquipmentSlot.FEET, 36));
-        // 副手槽（背包索引 40）。
-        offhandSlot = addSlot(new Slot(playerInventory, 40, 0, 0));
+        // 包装原版槽，避免 addSlot 改写玩家 inventoryMenu 的槽号。
+        for (int index = 5; index <= 8; index++) {
+            addSlot(new EquipmentItemSlot(player.inventoryMenu.getSlot(index)));
+        }
+        offhandSlot = addSlot(new EquipmentItemSlot(player.inventoryMenu.getSlot(45)));
 
         createPlayerInventorySlots(playerInventory);
         var access = isServerSide() ? ContainerLevelAccess.create(player.level(), getBlockEntity().getBlockPos())
                 : ContainerLevelAccess.NULL;
         workstations = new EmbeddedWorkstations(playerInventory, access, this::getWorkstationMode, this::addSlot);
         registerClientAction(MODE_ACTION, WorkstationMode.class, this::selectWorkstation);
+        registerClientAction(PATTERN_VIEW_ACTION, Boolean.class, value -> setPatternView(Boolean.TRUE.equals(value)));
         registerClientAction("ProjectorPatternClick", PatternClick.class, click -> {
             if (click != null) clickPattern(click.providerId(), click.slot(), click.action());
         });
@@ -409,7 +413,48 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
             selectedStoneRecipe = selected >= 0 && selected < recipes.size() ? recipes.get(selected).id() : null;
         }
         super.broadcastChanges();
-        if (isServerSide()) syncPatternProviders();
+        if (isServerSide() && patternView) {
+            long tick = getPlayer().level().getGameTime();
+            if (lastFilter != shownProviders || (tick % PROVIDER_INTERVAL == 0 && lastProviderTick != tick)) {
+                lastFilter = shownProviders;
+                lastProviderTick = tick;
+                syncPatternProviders();
+            }
+        }
+    }
+
+    public void setPatternView(boolean selected) {
+        if (patternView == selected) return;
+        patternView = selected;
+        if (isClientSide()) {
+            clientPatterns.clear();
+            sendClientAction(PATTERN_VIEW_ACTION, selected);
+        } else if (selected) {
+            // 服务端按发送顺序标记新视图，快速切换时丢弃上一次排队中的快照。
+            sendPatternUpdate(ClientboundPatternListPayload.RESET_VIEW, Optional.empty());
+            lastFilter = null;
+            broadcastChanges();
+        } else {
+            patternProviders.clear();
+            providersById.clear();
+            pinnedProviders.clear();
+        }
+    }
+
+    public static void clearProviderCache() {
+        PROVIDER_CACHE.clear();
+    }
+
+    private static List<PatternContainer> scanProviders(IGrid grid) {
+        var providers = new ArrayList<PatternContainer>();
+        for (Class<?> type : grid.getMachineClasses()) {
+            if (PatternContainer.class.isAssignableFrom(type)) {
+                for (var provider : grid.getActiveMachines(type.asSubclass(PatternContainer.class))) {
+                    providers.add(provider);
+                }
+            }
+        }
+        return providers;
     }
 
     public List<ClientboundPatternListPayload.Provider> getClientPatternProviders() {
@@ -417,7 +462,7 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
     }
 
     public void updateClientPatternProviders(ClientboundPatternListPayload payload) {
-        if (isClientSide() && payload.containerId() == containerId) clientPatterns.update(payload);
+        if (isClientSide() && patternView && payload.containerId() == containerId) clientPatterns.update(payload);
     }
 
     @Override
@@ -437,29 +482,32 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
     private void syncPatternProviders() {
         var grid = stillValid(getPlayer()) ? activeGrid() : null;
         if (shownProviders != ShowPatternProviders.NOT_FULL || grid == null) pinnedProviders.clear();
-        else pinnedProviders.removeIf(provider -> !isPatternProviderAccessible(provider, grid));
+        Set<PatternContainer> visible = Collections.newSetFromMap(new IdentityHashMap<>());
         if (grid != null) {
-            for (Class<?> type : grid.getMachineClasses()) {
-                if (!PatternContainer.class.isAssignableFrom(type)) continue;
-                for (var provider : grid.getActiveMachines(type.asSubclass(PatternContainer.class))) {
-                    if (!isPatternProviderVisible(provider)) continue;
-                    if (shownProviders == ShowPatternProviders.NOT_FULL) pinnedProviders.add(provider);
-                    var tracker = patternProviders.computeIfAbsent(provider, container -> {
-                        var created = new ProviderTracker(container, nextProviderId++);
-                        providersById.put(created.id, created);
-                        return created;
-                    });
-                    if (tracker.refresh(provider)) sendPatternUpdate(tracker.id, Optional.of(tracker.snapshot));
-                }
+            for (var provider : PROVIDER_CACHE.computeIfAbsent(grid, ProjectorTerminalMenu::scanProviders)) {
+                if (provider.getGrid() != grid || !isPatternProviderVisible(provider)) continue;
+                visible.add(provider);
+                if (shownProviders == ShowPatternProviders.NOT_FULL) pinnedProviders.add(provider);
+                var tracker = patternProviders.computeIfAbsent(provider, container -> {
+                    var created = new ProviderTracker(container, nextProviderId++);
+                    providersById.put(created.id, created);
+                    return created;
+                });
+                refreshProvider(tracker);
             }
         }
+        pinnedProviders.retainAll(visible);
         patternProviders.entrySet().removeIf(entry -> {
-            if (isPatternProviderAccessible(entry.getKey(), grid)) return false;
+            if (visible.contains(entry.getKey())) return false;
             long id = entry.getValue().id;
             providersById.remove(id);
             sendPatternUpdate(id, Optional.empty());
             return true;
         });
+    }
+
+    private void refreshProvider(ProviderTracker tracker) {
+        if (tracker.refresh(tracker.container)) sendPatternUpdate(tracker.id, Optional.of(tracker.snapshot));
     }
 
     private void sendPatternUpdate(long id, Optional<ClientboundPatternListPayload.Provider> provider) {
@@ -513,30 +561,37 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
                     } else if (inventory.isItemValid(index, carried)
                             && carried.getCount() <= Math.min(inventory.getSlotLimit(index), carried.getMaxStackSize())
                             && ItemStack.matches(slotStack, inventory.extractItem(index, slotStack.getCount(), true))) {
-                        inventory.setItemDirect(index, carried.copy());
-                        setCarried(slotStack.copy());
+                        var original = slotStack.copy();
+                        var taken = inventory.extractItem(index, original.getCount(), false);
+                        if (ItemStack.matches(original, taken)) {
+                            var remainder = inventory.insertItem(index, carried.copy(), false);
+                            if (remainder.isEmpty()) {
+                                setCarried(taken);
+                                break;
+                            }
+                            setCarried(remainder);
+                        }
+                        returnPattern(inventory, index, taken);
                     }
                 }
             }
             case 1 -> {
                 if (carried.isEmpty()) {
                     if (!slotStack.isEmpty()) setCarried(inventory.extractItem(index, (slotStack.getCount() + 1) / 2, false));
-                } else if (PatternDetailsHelper.isEncodedPattern(carried)
-                        && inventory.insertItem(index, carried.copyWithCount(1), false).isEmpty()) {
-                    setCarried(carried.copyWithCount(carried.getCount() - 1));
+                } else if (PatternDetailsHelper.isEncodedPattern(carried)) {
+                    if (inventory.insertItem(index, carried.copyWithCount(1), false).isEmpty()) {
+                        setCarried(carried.copyWithCount(carried.getCount() - 1));
+                    }
                 }
             }
             case 2 -> {
                 if (!slotStack.isEmpty()) {
-                    var moving = inventory.extractItem(index, slotStack.getCount(), true).copy();
-                    int offered = moving.getCount();
-                    if (offered > 0) {
-                        var playerInventory = new PlayerInternalInventory(getPlayerInventory());
-                        for (int i = 0; i < 36 && !moving.isEmpty(); i++) {
-                            if (!isPlayerInventorySlotLocked(i)) moving = playerInventory.insertItem(i, moving, false);
-                        }
-                        int moved = offered - moving.getCount();
-                        if (moved > 0) inventory.extractItem(index, moved, false);
+                    var playerInventory = new PlayerInternalInventory(getPlayerInventory());
+                    var preview = inventory.extractItem(index, slotStack.getCount(), true);
+                    int amount = preview.getCount() - insertIntoPlayer(playerInventory, preview.copy(), true).getCount();
+                    if (amount > 0) {
+                        var taken = inventory.extractItem(index, amount, false);
+                        returnPattern(inventory, index, insertIntoPlayer(playerInventory, taken, false));
                     }
                 }
             }
@@ -545,7 +600,21 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
             }
             default -> { return; }
         }
+        refreshProvider(tracker);
         broadcastChanges();
+    }
+
+    private ItemStack insertIntoPlayer(PlayerInternalInventory inventory, ItemStack moving, boolean simulate) {
+        for (int i = 0; i < inventory.size() && !moving.isEmpty(); i++) {
+            if (!isPlayerInventorySlotLocked(i)) moving = inventory.insertItem(i, moving, simulate);
+        }
+        return moving;
+    }
+
+    private void returnPattern(InternalInventory inventory, int index, ItemStack remainder) {
+        if (remainder.isEmpty()) return;
+        var rejected = inventory.insertItem(index, remainder, false);
+        if (!rejected.isEmpty()) getPlayerInventory().placeItemBackInInventory(rejected, false);
     }
 
     public void quickMovePattern(PatternQuickMove move) {
@@ -569,18 +638,23 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
             if (assemblerPattern == assembler) targets.add(target);
         }
         if (targets.stream().map(target -> target.container.getTerminalGroup()).distinct().count() != 1) return;
+        ItemStack moving = source.remove(1);
         for (ProviderTracker target : targets) {
-            if (target.inventory.addItems(stack).isEmpty()) {
-                source.set(ItemStack.EMPTY);
-                break;
-            }
+            if (moving.isEmpty()) break;
+            moving = target.inventory.addItems(moving);
+            if (moving.isEmpty()) refreshProvider(target);
+        }
+        if (!moving.isEmpty()) {
+            var remainder = source.safeInsert(moving);
+            if (!remainder.isEmpty()) getPlayerInventory().placeItemBackInInventory(remainder, false);
         }
         broadcastChanges();
     }
 
     private ProviderTracker tracker(long id) {
         var tracker = providersById.get(id);
-        if (tracker == null || !isPatternProviderAccessible(tracker.container, activeGrid())) return null;
+        if (!patternView || tracker == null || !isPatternProviderAccessible(tracker.container, activeGrid())) return null;
+        tracker.inventory = tracker.container.getTerminalPatternInventory();
         return tracker;
     }
 
@@ -695,26 +769,17 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
         super.removed(player);
     }
 
-    /** 原版 ArmorSlot 是包私有的，这里复刻它的核心限制：每个槽只收对应部位、只放一件。 */
     private static final class EquipmentItemSlot extends Slot {
+        private final Slot vanilla;
 
-        private final Player player;
-        private final EquipmentSlot equipmentSlot;
-
-        private EquipmentItemSlot(Container container, Player player, EquipmentSlot equipmentSlot, int index) {
-            super(container, index, 0, 0);
-            this.player = player;
-            this.equipmentSlot = equipmentSlot;
+        private EquipmentItemSlot(Slot vanilla) {
+            super(vanilla.container, vanilla.getContainerSlot(), 0, 0);
+            this.vanilla = vanilla;
         }
 
-        @Override
-        public int getMaxStackSize() {
-            return 1;
-        }
-
-        @Override
-        public boolean mayPlace(ItemStack stack) {
-            return stack.canEquip(equipmentSlot, player);
-        }
+        @Override public int getMaxStackSize() { return vanilla.getMaxStackSize(); }
+        @Override public boolean mayPlace(ItemStack stack) { return vanilla.mayPlace(stack); }
+        @Override public boolean mayPickup(Player player) { return vanilla.mayPickup(player); }
+        @Override public void setByPlayer(ItemStack stack, ItemStack previous) { vanilla.setByPlayer(stack, previous); }
     }
 }

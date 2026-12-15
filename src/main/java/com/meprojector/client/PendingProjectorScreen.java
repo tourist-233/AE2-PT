@@ -23,7 +23,7 @@ public class PendingProjectorScreen extends Screen {
         if (++ticks > TIMEOUT_TICKS) {
             Minecraft minecraft = Minecraft.getInstance();
             if (minecraft.screen == this) {
-                minecraft.setScreen(null);
+                ProjectorClientEvents.restoreInventory(minecraft);
             }
         }
     }

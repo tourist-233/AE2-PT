@@ -294,6 +294,7 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
     private void setPatternView(boolean selected) {
         if (getFocused() == (selected ? searchField : patternSearchField)) setFocused(null);
         patternView = selected;
+        menu.setPatternView(selected);
         patternSearchField.setVisible(selected);
         searchField.setVisible(!selected);
         scrollbar.setVisible(!selected);
