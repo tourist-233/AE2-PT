@@ -141,6 +141,9 @@ var generateModMetadata = tasks.register("generateModMetadata", ProcessResources
 sourceSets.main.resources.srcDir generateModMetadata
 neoForge.ideSyncTask generateModMetadata
 
+// 集成检查在开发世界中运行，编译时使用主源集的 NeoForge 与 AE2 API。
+sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
+
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
 }

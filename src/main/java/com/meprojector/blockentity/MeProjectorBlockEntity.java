@@ -1,10 +1,13 @@
 package com.meprojector.blockentity;
 
 import java.util.List;
+import java.util.function.Supplier;
 
 import com.meprojector.block.MeProjectorBlock;
 import com.meprojector.init.ModBlocks;
 import com.meprojector.menu.ProjectorTerminalMenu;
+import com.meprojector.menu.PlayerTerminalState;
+import com.meprojector.menu.WorkstationReturn;
 import com.meprojector.server.ProjectorTracker;
 
 import appeng.api.config.Settings;
@@ -74,6 +77,19 @@ public class MeProjectorBlockEntity extends AENetworkedBlockEntity
     private final KeyTypeSelection keyTypeSelection = new KeyTypeSelection(this::saveChanges, type -> true);
     /** 旧存档 / 首次放置时没有类型选择记录，加载后需要补成“全部可见”。 */
     private boolean keyTypesLoaded;
+    private PlayerTerminalState menuState;
+
+    // AE2 要求宿主必须是真实方块实体；构造菜单时缓存编码逻辑和排序配置，广播时再读类型筛选。
+    // 仅在主线程同步调用期间绑定，嵌套调用和异常退出都恢复原来的宿主视图。
+    public <T> T withMenuState(PlayerTerminalState state, Supplier<T> operation) {
+        var previous = menuState;
+        menuState = state;
+        try {
+            return operation.get();
+        } finally {
+            menuState = previous;
+        }
+    }
 
     public MeProjectorBlockEntity(BlockEntityType<?> blockEntityType, BlockPos pos, BlockState blockState) {
         super(blockEntityType, pos, blockState);
@@ -214,8 +230,10 @@ public class MeProjectorBlockEntity extends AENetworkedBlockEntity
 
     @Override
     public PatternEncodingLogic getLogic() {
-        return encoding;
+        return menuState == null ? encoding : menuState.getLogic();
     }
+
+    public PatternEncodingLogic deviceEncoding() { return encoding; }
 
     @Override
     public void markForSave() {
@@ -224,7 +242,7 @@ public class MeProjectorBlockEntity extends AENetworkedBlockEntity
 
     @Override
     public IConfigManager getConfigManager() {
-        return configManager;
+        return menuState == null ? configManager : menuState.config();
     }
 
     public ShowPatternProviders getShownProviders() {
@@ -237,7 +255,7 @@ public class MeProjectorBlockEntity extends AENetworkedBlockEntity
 
     @Override
     public KeyTypeSelection getKeyTypeSelection() {
-        return keyTypeSelection;
+        return menuState == null ? keyTypeSelection : menuState.types();
     }
 
     @Override
@@ -260,6 +278,7 @@ public class MeProjectorBlockEntity extends AENetworkedBlockEntity
 
     @Override
     public void returnToMainMenu(Player player, ISubMenu subMenu) {
-        MenuOpener.open(ProjectorTerminalMenu.TYPE, player, subMenu.getLocator(), true);
+        WorkstationReturn.returnToTerminal(player, subMenu,
+                () -> MenuOpener.open(ProjectorTerminalMenu.TYPE, player, subMenu.getLocator(), true));
     }
 }

@@ -6,6 +6,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import com.meprojector.blockentity.MeProjectorBlockEntity;
 import com.meprojector.menu.ProjectorTerminalMenu;
+import com.meprojector.menu.WorkstationReturn;
 import com.meprojector.network.ClientboundProjectorStatusPayload;
 
 import appeng.menu.MenuOpener;
@@ -45,6 +46,7 @@ public final class ProjectorTracker {
 
     public static void onServerTick(ServerTickEvent.Post event) {
         ProjectorTerminalMenu.clearProviderCache();
+        WorkstationReturn.prune();
         MinecraftServer server = event.getServer();
         if (server.getTickCount() % SYNC_INTERVAL_TICKS != 0) {
             return;
@@ -68,6 +70,7 @@ public final class ProjectorTracker {
 
     public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
         if (event.getEntity() instanceof ServerPlayer player) {
+            WorkstationReturn.forget(player);
             LAST_ACTIVE.remove(player.getUUID());
         }
     }
@@ -75,6 +78,7 @@ public final class ProjectorTracker {
     /** 切换存档或关闭服务器时清空，避免静态表残留上一局的对象。 */
     public static void onServerStopped(ServerStoppedEvent event) {
         PROJECTORS.clear();
+        WorkstationReturn.clear();
         ProjectorTerminalMenu.clearProviderCache();
         LAST_ACTIVE.clear();
     }

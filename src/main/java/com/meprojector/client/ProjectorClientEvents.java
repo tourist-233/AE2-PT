@@ -4,6 +4,8 @@ import com.meprojector.MeProjectorMod;
 import com.meprojector.network.ServerboundOpenTerminalPayload;
 
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -16,12 +18,39 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public final class ProjectorClientEvents {
     private static InventoryScreen fallback;
 
+    @SubscribeEvent
+    public static void onInventoryInit(ScreenEvent.Init.Post event) {
+        if ((event.getScreen() instanceof InventoryScreen || event.getScreen() instanceof CreativeModeInventoryScreen)
+                && ClientProjectorState.isActive()) {
+            event.addListener(new InventorySwitchButton((AbstractContainerScreen<?>) event.getScreen()));
+        }
+    }
+
+    static void switchScreen(AbstractContainerScreen<?> owner) {
+        Minecraft minecraft = Minecraft.getInstance();
+        if (minecraft.screen != owner || minecraft.player == null || minecraft.player.containerMenu != owner.getMenu()
+                || !owner.getMenu().getCarried().isEmpty()) return;
+        boolean toInventory = owner instanceof ProjectorTerminalScreen;
+        if (!toInventory && !ClientProjectorState.isActive()) return;
+        // 先正常关闭原容器，让服务端退回工作台输入，并恢复 inventoryMenu。
+        owner.onClose();
+        if (toInventory) openVanilla(minecraft);
+        else {
+            minecraft.setScreen(new PendingProjectorScreen());
+            PacketDistributor.sendToServer(new ServerboundOpenTerminalPayload());
+        }
+    }
+
     static void restoreInventory(Minecraft minecraft) {
         if (!(minecraft.screen instanceof PendingProjectorScreen)) return;
         if (minecraft.player == null || minecraft.player.containerMenu != minecraft.player.inventoryMenu) {
             minecraft.setScreen(null);
             return;
         }
+        openVanilla(minecraft);
+    }
+
+    private static void openVanilla(Minecraft minecraft) {
         // 只跳过这一次恢复；不要禁用后续的投影仪检测。
         fallback = new InventoryScreen(minecraft.player);
         try {

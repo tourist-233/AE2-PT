@@ -131,12 +131,10 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
     private static final int TOOLBAR_SHADOW_HEIGHT = 2;
     // AE2 的按钮底图是 18×20，左缘比控件坐标多伸出 1px。
     private static final int TOOLBAR_BUTTON_HEIGHT = 20;
-    private static final int TOOLBAR_X = TOOLBAR_BAR_X + TOOLBAR_BORDER + TOOLBAR_GAP + 1;
-    private static final int TOOLBAR_Y_OFFSET = TOOLBAR_BORDER + TOOLBAR_GAP;
+    static final int TOOLBAR_X = TOOLBAR_BAR_X + TOOLBAR_BORDER + TOOLBAR_GAP + 1;
+    static final int TOOLBAR_Y_OFFSET = TOOLBAR_BORDER + TOOLBAR_GAP;
     private static final int TOOLBAR_SPACING = TOOLBAR_BUTTON_HEIGHT + TOOLBAR_GAP;
-    private static final int TOOLBAR_BUTTONS = 4;
-    private static final int TOOLBAR_HEIGHT = 2 * TOOLBAR_Y_OFFSET
-            + TOOLBAR_SPACING * (TOOLBAR_BUTTONS - 1) + TOOLBAR_BUTTON_HEIGHT + TOOLBAR_SHADOW_HEIGHT;
+    private int toolbarRows;
     private static final int TOOLBAR_BORDER_DARK = 0xFF413F54;
     private static final int TOOLBAR_BORDER_LIGHT = 0xFFF2F2F2;
     private static final int TOOLBAR_SHADOW = 0xFF878FA5;
@@ -158,6 +156,7 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
     private SettingToggleButton<SortDir> sortDirButton;
     private SettingToggleButton<ViewItems> viewModeButton;
     private TypeFilterButton typeFilterButton;
+    private InventorySwitchButton inventorySwitch;
     private TabButton craftingStatusButton;
     private PatternAccessPanel patternAccessPanel;
     private EditBox patternSearchField;
@@ -260,13 +259,10 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
     }
 
     private void createViewButtons() {
-        int buttonY = topPos - VIEW_BUTTON_SIZE + VIEW_BUTTON_OVERLAP;
         storageViewButton = new ViewButton(false, AEItems.ITEM_CELL_1K.stack(), GuiText.Terminal.text());
-        storageViewButton.setPosition(leftPos, buttonY);
         addRenderableWidget(storageViewButton);
         patternViewButton = new ViewButton(true, AEBlocks.PATTERN_PROVIDER.stack(),
                 Component.translatable("gui.meprojector.pattern_access.title"));
-        patternViewButton.setPosition(leftPos + VIEW_BUTTON_SIZE + VIEW_BUTTON_GAP, buttonY);
         addRenderableWidget(patternViewButton);
     }
 
@@ -281,11 +277,25 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
             setSize(VIEW_BUTTON_SIZE, VIEW_BUTTON_SIZE);
         }
 
+        private void updatePosition() {
+            setSelected(patternView == opensPatterns);
+            int x = leftPos + (opensPatterns ? VIEW_BUTTON_SIZE + VIEW_BUTTON_GAP : 0);
+            setPosition(x, topPos - VIEW_BUTTON_SIZE + (isSelected() ? 0 : VIEW_BUTTON_OVERLAP));
+        }
+
         @Override
         public void renderWidget(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-            int u = patternView == opensPatterns ? VIEW_BUTTON_SELECTED_U : VIEW_BUTTON_NORMAL_U;
+            int u = isSelected() ? VIEW_BUTTON_SELECTED_U : VIEW_BUTTON_NORMAL_U;
+            // 选中时仅延长中间的直边，底部接缝仍然只绘制一次。
+            int body = VIEW_BUTTON_SIZE - VIEW_BUTTON_OVERLAP;
             graphics.blit(PatternAccessPanel.STATES, getX(), getY(), u, VIEW_BUTTON_V,
-                    VIEW_BUTTON_SIZE, VIEW_BUTTON_SIZE, 256, 128);
+                    VIEW_BUTTON_SIZE, body, 256, 128);
+            if (isSelected()) {
+                graphics.blit(PatternAccessPanel.STATES, getX(), getY() + body, u, VIEW_BUTTON_V + body - VIEW_BUTTON_OVERLAP,
+                        VIEW_BUTTON_SIZE, VIEW_BUTTON_OVERLAP, 256, 128);
+            }
+            graphics.blit(PatternAccessPanel.STATES, getX(), topPos, u, VIEW_BUTTON_V + body,
+                    VIEW_BUTTON_SIZE, VIEW_BUTTON_OVERLAP, 256, 128);
             int inset = (VIEW_BUTTON_SIZE - SLOT_SIZE) / 2;
             graphics.renderItem(icon, getX() + inset, getY() + inset);
         }
@@ -294,21 +304,36 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
     private void setPatternView(boolean selected) {
         if (getFocused() == (selected ? searchField : patternSearchField)) setFocused(null);
         patternView = selected;
+        storageViewButton.updatePosition();
+        patternViewButton.updatePosition();
         menu.setPatternView(selected);
         patternSearchField.setVisible(selected);
         searchField.setVisible(!selected);
         scrollbar.setVisible(!selected);
-        providerFilterButton.visible = selected;
-        sortByButton.visible = !selected;
-        sortDirButton.visible = !selected;
-        viewModeButton.visible = !selected;
-        typeFilterButton.visible = !selected;
+        toolbarRows = 0;
+        layoutToolbarButton(sortByButton, !selected);
+        layoutToolbarButton(sortDirButton, !selected);
+        layoutToolbarButton(viewModeButton, !selected);
+        layoutToolbarButton(typeFilterButton, !selected);
+        layoutToolbarButton(providerFilterButton, selected);
+        layoutToolbarButton(inventorySwitch, true);
+    }
+
+    private void layoutToolbarButton(AbstractWidget button, boolean visible) {
+        button.visible = visible;
+        if (visible) button.setPosition(leftPos + TOOLBAR_X, topPos + TOOLBAR_Y_OFFSET + TOOLBAR_SPACING * toolbarRows++);
     }
 
     @Override
     protected boolean hasClickedOutside(double mouseX, double mouseY, int screenX, int screenY, int button) {
         // 顶部标签虽然在主面板外，但点击或松手都不应触发丢弃光标物品。
-        return !isOverViewButtons(mouseX, mouseY) && super.hasClickedOutside(mouseX, mouseY, screenX, screenY, button);
+        return !isOverViewButtons(mouseX, mouseY) && !isOverToolbar(mouseX, mouseY)
+                && super.hasClickedOutside(mouseX, mouseY, screenX, screenY, button);
+    }
+
+    private boolean isOverToolbar(double x, double y) {
+        return x >= leftPos + TOOLBAR_BAR_X && x < leftPos + TOOLBAR_BAR_RIGHT
+                && y >= topPos && y < topPos + toolbarHeight(toolbarRows);
     }
 
     private boolean isOverViewButtons(double mouseX, double mouseY) {
@@ -321,6 +346,8 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
         if (storageViewButton != null && patternViewButton != null) {
             zones.add(storageViewButton.getTooltipArea());
             zones.add(patternViewButton.getTooltipArea());
+            zones.add(new Rect2i(leftPos + TOOLBAR_BAR_X, topPos, TOOLBAR_BAR_RIGHT - TOOLBAR_BAR_X,
+                    toolbarHeight(toolbarRows)));
         }
         return zones;
     }
@@ -345,21 +372,17 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
     private void createToolbar() {
         sortByButton = new ToolbarToggleButton<>(Settings.SORT_BY, getSortBy(), Platform::isSortOrderAvailable,
                 (button, backwards) -> changeTerminalSetting(button, backwards, true));
-        sortByButton.setPosition(leftPos + TOOLBAR_X, topPos + TOOLBAR_Y_OFFSET);
         addRenderableWidget(sortByButton);
 
         sortDirButton = new ToolbarToggleButton<>(Settings.SORT_DIRECTION, getSortDir(), value -> true,
                 (button, backwards) -> changeTerminalSetting(button, backwards, false));
-        sortDirButton.setPosition(leftPos + TOOLBAR_X, topPos + TOOLBAR_Y_OFFSET + TOOLBAR_SPACING);
         addRenderableWidget(sortDirButton);
 
         viewModeButton = new ToolbarToggleButton<>(Settings.VIEW_MODE, getSortDisplay(), value -> true,
                 (button, backwards) -> changeTerminalSetting(button, backwards, true));
-        viewModeButton.setPosition(leftPos + TOOLBAR_X, topPos + TOOLBAR_Y_OFFSET + TOOLBAR_SPACING * 2);
         addRenderableWidget(viewModeButton);
 
         typeFilterButton = new TypeFilterButton();
-        typeFilterButton.setPosition(leftPos + TOOLBAR_X, topPos + TOOLBAR_Y_OFFSET + TOOLBAR_SPACING * 3);
         addRenderableWidget(typeFilterButton);
 
         providerFilterButton = new SettingToggleButton<>(Settings.TERMINAL_SHOW_PATTERN_PROVIDERS, menu.shownProviders,
@@ -369,9 +392,8 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
                     button.set(next);
                 });
         providerFilterButton.setMessage(Component.translatable("gui.meprojector.pattern_access.filter"));
-        providerFilterButton.setPosition(leftPos + TOOLBAR_X, topPos + TOOLBAR_Y_OFFSET);
-        providerFilterButton.visible=patternView;
         addRenderableWidget(providerFilterButton);
+        inventorySwitch = addRenderableWidget(new InventorySwitchButton(this));
 
         craftingStatusButton = new TabButton(Icon.CRAFT_HAMMER, GuiText.CraftingStatus.text(),
                 button -> PacketDistributor.sendToServer(SwitchGuisPacket.openSubMenu(CraftingStatusMenu.TYPE)));
@@ -468,7 +490,7 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
         renderEquipmentSlotIcons(guiGraphics);
         renderHoverHighlight(guiGraphics, mouseX, mouseY);
         if (!patternView) renderStoredEntries(guiGraphics);
-        renderToolbarBackground(guiGraphics);
+        drawToolbarBackground(guiGraphics, leftPos, topPos, toolbarRows);
     }
 
     /** 装备槽用 AE2 浅色剪影图标，空白时也能看出部位。 */
@@ -483,11 +505,15 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
         }
     }
 
-    private void renderToolbarBackground(GuiGraphics guiGraphics) {
+    private static int toolbarHeight(int rows) {
+        return 2 * TOOLBAR_Y_OFFSET + TOOLBAR_SPACING * (rows - 1) + TOOLBAR_BUTTON_HEIGHT + TOOLBAR_SHADOW_HEIGHT;
+    }
+
+    static void drawToolbarBackground(GuiGraphics guiGraphics, int leftPos, int topPos, int rows) {
         int x0 = leftPos + TOOLBAR_BAR_X;
         int x1 = leftPos + TOOLBAR_BAR_RIGHT;
         int y0 = topPos;
-        int bottom = y0 + TOOLBAR_HEIGHT - 1;
+        int bottom = y0 + toolbarHeight(rows) - 1;
         int shadowTop = bottom - TOOLBAR_SHADOW_HEIGHT;
         guiGraphics.fill(x0 + 2, y0 + 2, x1, shadowTop - 1, PANEL_COLOR);
         guiGraphics.fill(x0, y0, x0 + 1, bottom, TOOLBAR_BORDER_DARK);

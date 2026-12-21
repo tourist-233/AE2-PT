@@ -15,7 +15,8 @@ import com.meprojector.network.ClientboundPatternListPayload;
 import com.meprojector.network.ServerboundCraftingTransferPayload;
 import com.meprojector.network.ServerboundPatternDraftPayload;
 import com.meprojector.server.ProjectorTracker;
-import appeng.api.storage.ITerminalHost;
+import appeng.api.util.KeyTypeSelection;
+import appeng.helpers.ICraftingGridMenu.AutoCraftEntry;
 import appeng.api.storage.StorageHelper;
 import appeng.api.crafting.PatternDetailsHelper;
 import appeng.blockentity.crafting.IMolecularAssemblerSupportedPattern;
@@ -30,7 +31,6 @@ import appeng.api.stacks.AEKey;
 import appeng.api.stacks.GenericStack;
 import appeng.util.ConfigInventory;
 import appeng.util.inv.PlayerInternalInventory;
-import appeng.helpers.IPatternTerminalMenuHost;
 import appeng.helpers.InventoryAction;
 import appeng.menu.SlotSemantics;
 import appeng.menu.guisync.GuiSync;
@@ -63,7 +63,7 @@ import net.neoforged.neoforge.network.PacketDistributor;
 public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
 
     public static final MenuType<ProjectorTerminalMenu> TYPE = MenuTypeBuilder
-            .create(ProjectorTerminalMenu::new, IPatternTerminalMenuHost.class)
+            .create(ProjectorTerminalMenu::create, MeProjectorBlockEntity.class)
             .withMenuTitle(host -> Component.translatable("gui.meprojector.projector_terminal"))
             .build("projector_terminal");
 
@@ -89,14 +89,24 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
     private final ClientPatternList clientPatterns = new ClientPatternList();
     private long nextProviderId;
     private final EmbeddedWorkstations workstations;
+    private WorkstationReturn confirmation;
+    private final PlayerTerminalState personal;
+    private final MeProjectorBlockEntity device;
     private final Slot offhandSlot;
     @GuiSync(110) public WorkstationMode workstationMode = WorkstationMode.CRAFTING;
     @GuiSync(111) public int anvilCost;
     @GuiSync(112) public ResourceLocation selectedStoneRecipe;
 
-    public ProjectorTerminalMenu(int id, Inventory playerInventory, ITerminalHost host) {
+    static ProjectorTerminalMenu create(int id, Inventory inventory, MeProjectorBlockEntity device) {
+        var state = new PlayerTerminalState(inventory.player, device);
+        return device.withMenuState(state, () -> new ProjectorTerminalMenu(id, inventory, device, state));
+    }
+
+    private ProjectorTerminalMenu(int id, Inventory playerInventory, MeProjectorBlockEntity host, PlayerTerminalState state) {
         // 所有槽位的最终位置由屏幕按材质图片重排，这里只负责登记。
-        super(TYPE, id, playerInventory, (IPatternTerminalMenuHost) host, false);
+        super(TYPE, id, playerInventory, host, false);
+        personal = state;
+        device = host;
 
         Player player = playerInventory.player;
         if (isServerSide()) {
@@ -160,7 +170,7 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
         if (!isEncoding() || !stillValid(getPlayer())) return false;
         var semantic = getSlotSemantic(slot);
         if (semantic == SlotSemantics.BLANK_PATTERN || semantic == SlotSemantics.ENCODED_PATTERN) return true;
-        EncodingMode mode = isClientSide() ? getMode() : ((IPatternTerminalMenuHost) getTarget()).getLogic().getMode();
+        EncodingMode mode = isClientSide() ? getMode() : personal.getLogic().getMode();
         return switch (mode) {
             case CRAFTING -> semantic == SlotSemantics.CRAFTING_GRID;
             case PROCESSING -> semantic == SlotSemantics.PROCESSING_INPUTS || semantic == SlotSemantics.PROCESSING_OUTPUTS;
@@ -173,14 +183,33 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
     @Override
     public void encode() {
         if (!isEncoding() || !stillValid(getPlayer())) return;
-        if (isServerSide()) refreshEncodingSettings();
+        if (isServerSide()) {
+            if (!personal.canEncode()) {
+                getPlayer().displayClientMessage(Component.translatable("gui.meprojector.pattern_occupied"), true);
+                return;
+            }
+            refreshEncodingSettings();
+        }
         super.encode();
+    }
+
+    @Override
+    public void onSlotChange(Slot slot) {
+        if (isServerSide() && getSlotSemantic(slot) == SlotSemantics.ENCODED_PATTERN) {
+            personal.onPatternInserted(device.deviceEncoding());
+        }
+        super.onSlotChange(slot);
+    }
+
+    @Override
+    public KeyTypeSelection getServerKeyTypeSelection() {
+        return personal.types();
     }
 
     public void applyPatternDraft(ServerboundPatternDraftPayload draft) {
         if (isClientSide() || draft.containerId() != containerId || !stillValid(getPlayer())) return;
 
-        var logic = ((IPatternTerminalMenuHost) getTarget()).getLogic();
+        var logic = personal.getLogic();
         var inputs = draft.inputs().stream().map(GenericStack::fromItemStack).toList();
         var outputs = draft.outputs().stream().map(GenericStack::fromItemStack).toList();
         boolean processing = draft.mode() == EncodingMode.PROCESSING;
@@ -230,7 +259,7 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
     }
 
     private void refreshEncodingSettings() {
-        var logic = ((IPatternTerminalMenuHost) getTarget()).getLogic();
+        var logic = personal.getLogic();
         mode = logic.getMode();
         substitute = logic.isSubstitution();
         substituteFluids = logic.isFluidSubstitution();
@@ -330,7 +359,17 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
                 : ProjectorCraftingTransfer.fill(this, workSlots, inputs, grid, energySource, request.craftMissing());
         if (requestedMode == WorkstationMode.STONECUTTING) selectStonecutterRecipe(recipeId);
         broadcastChanges();
-        if (!entries.isEmpty()) CraftConfirmMenu.openWithCraftingList(getActionHost(), player, getLocator(), entries);
+        if (!entries.isEmpty()) openConfirmation(player, entries);
+    }
+
+    void openConfirmation(ServerPlayer player, List<AutoCraftEntry> entries) {
+        confirmation = new WorkstationReturn(this);
+        try {
+            CraftConfirmMenu.openWithCraftingList(getActionHost(), player, getLocator(), entries);
+            confirmation.remember(player);
+        } finally {
+            confirmation = null;
+        }
     }
 
     public void transferWorkstationInputs(WorkstationMode mode, boolean toNetwork) {
@@ -404,7 +443,7 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
     @Override
     public void broadcastChanges() {
         if (isServerSide()) {
-            shownProviders = ((MeProjectorBlockEntity) getTarget()).getShownProviders();
+            shownProviders = personal.shown();
             // 原版菜单在发送同步后才读编码配置，先读一次让本次同步拿到最新值。
             refreshEncodingSettings();
             anvilCost = workstationMode == WorkstationMode.ANVIL ? workstations.anvil.getCost() : 0;
@@ -412,7 +451,11 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
             var recipes = getStonecutterRecipes();
             selectedStoneRecipe = selected >= 0 && selected < recipes.size() ? recipes.get(selected).id() : null;
         }
-        super.broadcastChanges();
+        device.withMenuState(personal, () -> {
+            super.broadcastChanges();
+            return null;
+        });
+        personal.flush();
         if (isServerSide() && patternView) {
             long tick = getPlayer().level().getGameTime();
             if (lastFilter != shownProviders || (tick % PROVIDER_INTERVAL == 0 && lastProviderTick != tick)) {
@@ -538,7 +581,7 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
         if (value == null) return;
         if (isClientSide()) sendClientAction("ProjectorShownProviders", value);
         else if (stillValid(getPlayer())) {
-            ((MeProjectorBlockEntity) getTarget()).setShownProviders(value);
+            personal.setShown(value);
             broadcastChanges();
         }
     }
@@ -765,7 +808,11 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
 
     @Override
     public void removed(Player player) {
-        if (isServerSide() && !isEncoding()) workstations.release(workstationMode, player);
+        personal.flush();
+        if (isServerSide() && !isEncoding()) {
+            if (confirmation == null) workstations.release(workstationMode, player);
+            else confirmation.recordRelease(player, () -> workstations.release(workstationMode, player));
+        }
         super.removed(player);
     }
 
