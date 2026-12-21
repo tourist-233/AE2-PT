@@ -3,7 +3,6 @@ package com.meprojector.block;
 import static com.meprojector.block.MeProjectorBlock.ACTIVE;
 import static com.meprojector.block.MeProjectorBlock.FACING;
 import static com.meprojector.block.MeProjectorBlock.SCREEN;
-import static com.meprojector.block.MeProjectorBlock.boxAlong;
 
 import com.meprojector.init.ModBlocks;
 
@@ -11,10 +10,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
@@ -25,19 +24,8 @@ import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
 public final class ProjectorHeadBlock extends Block {
-    private static final VoxelShape[] SHAPES = new VoxelShape[Direction.values().length];
-
-    static {
-        for (Direction facing : Direction.values()) {
-            SHAPES[facing.ordinal()] = Shapes.or(boxAlong(facing, 0, 0, 0, 16, 14, 16),
-                    boxAlong(facing, 1, 14, 1, 15, 14.5, 15), boxAlong(facing, 3, 14.5, 3, 13, 16, 13),
-                    boxAlong(facing, 1, 14.5, 1, 3, 15.5, 3), boxAlong(facing, 13, 14.5, 1, 15, 15.5, 3),
-                    boxAlong(facing, 1, 14.5, 13, 3, 15.5, 15), boxAlong(facing, 13, 14.5, 13, 15, 15.5, 15));
-        }
-    }
-
     public ProjectorHeadBlock() {
-        // 机头被拆除时由邻居更新触发底座的掉落，避免第二份设备和网络节点。
+        // 仅作为上方全息终端的占位方块：外观和碰撞都不再由静态模型提供。
         super(MeProjectorBlock.projectorProperties().noLootTable());
     }
 
@@ -77,7 +65,17 @@ public final class ProjectorHeadBlock extends Block {
     }
 
     @Override
-    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return SHAPES[state.getValue(FACING).ordinal()];
+    public RenderShape getRenderShape(BlockState state) {
+        return RenderShape.INVISIBLE;
+    }
+
+    @Override
+    public VoxelShape getShape(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, CollisionContext context) {
+        return Shapes.empty();
+    }
+
+    @Override
+    public VoxelShape getCollisionShape(BlockState state, net.minecraft.world.level.BlockGetter level, BlockPos pos, CollisionContext context) {
+        return Shapes.empty();
     }
 }

@@ -3,6 +3,7 @@ package com.meprojector.block;
 import com.meprojector.blockentity.MeProjectorBlockEntity;
 import com.meprojector.init.ModBlocks;
 
+import appeng.api.util.AEColor;
 import appeng.api.orientation.IOrientationStrategy;
 import appeng.api.orientation.OrientationStrategies;
 import appeng.block.AEBaseEntityBlock;
@@ -22,6 +23,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.BooleanProperty;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
 import net.minecraft.world.phys.shapes.CollisionContext;
@@ -30,8 +32,10 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 public class MeProjectorBlock extends AEBaseEntityBlock<MeProjectorBlockEntity> {
     public static final BooleanProperty ACTIVE = BooleanProperty.create("active");
-    static final DirectionProperty FACING = BlockStateProperties.FACING;
-    static final DirectionProperty SCREEN = DirectionProperty.create("screen", Direction.Plane.HORIZONTAL);
+    public static final DirectionProperty FACING = BlockStateProperties.FACING;
+    public static final DirectionProperty SCREEN = DirectionProperty.create("screen", Direction.Plane.HORIZONTAL);
+    /** 最近一条有色线缆的颜色；Fluix 透明线缆/未接入时保持默认的 Fluix 投影色。 */
+    public static final EnumProperty<AEColor> CABLE_COLOR = EnumProperty.create("cable_color", AEColor.class);
 
     private static final VoxelShape[] SHAPES = new VoxelShape[Direction.values().length];
 
@@ -41,7 +45,8 @@ public class MeProjectorBlock extends AEBaseEntityBlock<MeProjectorBlockEntity> 
 
     public MeProjectorBlock() {
         super(projectorProperties());
-        registerDefaultState(defaultBlockState().setValue(ACTIVE, false).setValue(SCREEN, Direction.SOUTH));
+        registerDefaultState(defaultBlockState().setValue(ACTIVE, false).setValue(SCREEN, Direction.SOUTH)
+                .setValue(CABLE_COLOR, AEColor.TRANSPARENT));
     }
 
     static BlockBehaviour.Properties projectorProperties() {
@@ -52,7 +57,7 @@ public class MeProjectorBlock extends AEBaseEntityBlock<MeProjectorBlockEntity> 
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         super.createBlockStateDefinition(builder);
-        builder.add(ACTIVE, SCREEN);
+        builder.add(ACTIVE, SCREEN, CABLE_COLOR);
     }
 
     @Override
@@ -105,17 +110,16 @@ public class MeProjectorBlock extends AEBaseEntityBlock<MeProjectorBlockEntity> 
     }
 
     private static VoxelShape createShape(Direction facing) {
-        VoxelShape shape = Shapes.or(boxAlong(facing, 1, 0, 1, 15, 1, 15),
-                boxAlong(facing, 0, 1, 0, 16, 5, 16), boxAlong(facing, 3.5, 5, 3.5, 12.5, 7, 12.5),
-                boxAlong(facing, 4.5, 7, 4.5, 11.5, 13, 11.5),
-                boxAlong(facing, 3.5, 13, 3.5, 12.5, 15, 12.5), boxAlong(facing, 2, 15, 2, 14, 16, 14));
-        for (int x = 1; x <= 13; x += 12) {
-            for (int z = 1; z <= 13; z += 12) {
-                shape = Shapes.or(shape, boxAlong(facing, x - 0.5, 5, z - 0.5, x + 2.5, 6, z + 2.5),
-                        boxAlong(facing, x, 6, z, x + 2, 12.5, z + 2));
-            }
-        }
-        return shape;
+        // 四个斜肩用上下两段十字形近似，不把空出的四角算入碰撞。
+        return Shapes.or(boxAlong(facing, 5, 0, 5, 11, 1, 11),
+                boxAlong(facing, 3.5, 1, 3.5, 12.5, 3.5, 12.5),
+                boxAlong(facing, 5, 3.5, 5, 11, 7, 11),
+                boxAlong(facing, 3.75, 3.5, 6, 12.25, 5, 10),
+                boxAlong(facing, 6, 3.5, 3.75, 10, 5, 12.25),
+                boxAlong(facing, 4.5, 5, 6, 11.5, 6.5, 10),
+                boxAlong(facing, 6, 5, 4.5, 10, 6.5, 11.5),
+                boxAlong(facing, 4.75, 7, 4.75, 11.25, 7.75, 11.25),
+                boxAlong(facing, 5, 7.75, 5, 11, 9, 11));
     }
 
     static VoxelShape boxAlong(Direction facing, double x, double y, double z, double x2, double y2, double z2) {

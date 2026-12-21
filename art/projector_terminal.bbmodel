@@ -1,0 +1,861 @@
+{
+  "meta": {
+    "format_version": "5.0",
+    "model_format": "java_block",
+    "box_uv": false
+  },
+  "name": "Fluix Access Dock",
+  "resolution": {
+    "width": 16,
+    "height": 16
+  },
+  "elements": [
+    {
+      "name": "ME coupling",
+      "from": [
+        5,
+        0,
+        5
+      ],
+      "to": [
+        11,
+        1,
+        11
+      ],
+      "uuid": "3150ceee-2322-50b4-a6bb-5dae38c6dbc2",
+      "type": "cube",
+      "autouv": 0,
+      "box_uv": false,
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            13.5,
+            6.0,
+            14.5
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            0.0,
+            13.5,
+            6.0,
+            14.5
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            0.0,
+            13.5,
+            6.0,
+            14.5
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            0.0,
+            13.5,
+            6.0,
+            14.5
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "down": {
+          "uv": [
+            9.0,
+            10.0,
+            15.0,
+            16.0
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Channel indicators",
+      "from": [
+        3.5,
+        1,
+        3.5
+      ],
+      "to": [
+        12.5,
+        3.5,
+        12.5
+      ],
+      "uuid": "7ed210f5-f471-5fef-97b0-35e1ef5a9c63",
+      "type": "cube",
+      "autouv": 0,
+      "box_uv": false,
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            6.0,
+            8.0,
+            9.0
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            0.0,
+            6.0,
+            8.0,
+            9.0
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            0.0,
+            6.0,
+            8.0,
+            9.0
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            0.0,
+            6.0,
+            8.0,
+            9.0
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            0.0,
+            0.0,
+            6.0,
+            6.0
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            9.0,
+            10.0,
+            15.0,
+            16.0
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Quartz core",
+      "from": [
+        5,
+        3.5,
+        5
+      ],
+      "to": [
+        11,
+        7,
+        11
+      ],
+      "uuid": "f214d212-b467-51c3-bfb4-dd262a4b7b88",
+      "type": "cube",
+      "autouv": 0,
+      "box_uv": false,
+      "faces": {
+        "north": {
+          "uv": [
+            8.0,
+            6.0,
+            15.0,
+            10.0
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            8.0,
+            6.0,
+            15.0,
+            10.0
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            8.0,
+            6.0,
+            15.0,
+            10.0
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            8.0,
+            6.0,
+            15.0,
+            10.0
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            0.0,
+            0.0,
+            6.0,
+            6.0
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      }
+    },
+    {
+      "name": "north fluix inlay",
+      "from": [
+        6,
+        3.2,
+        3.55
+      ],
+      "to": [
+        10,
+        6.85,
+        4.8
+      ],
+      "uuid": "b043977a-b967-55dc-bfef-41186aa4966a",
+      "type": "cube",
+      "autouv": 0,
+      "box_uv": false,
+      "faces": {
+        "north": {
+          "uv": [
+            12.0,
+            0.0,
+            16.0,
+            4.0
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            7.0,
+            11.0,
+            8.0,
+            15.0
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            7.0,
+            11.0,
+            8.0,
+            15.0
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            7.0,
+            11.0,
+            8.0,
+            15.0
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            8.0,
+            6.0,
+            15.0,
+            10.0
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "origin": [
+        8,
+        3.5,
+        3.55
+      ],
+      "rotation": [
+        22.5,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "south fluix inlay",
+      "from": [
+        6,
+        3.2,
+        11.2
+      ],
+      "to": [
+        10,
+        6.85,
+        12.45
+      ],
+      "uuid": "3d681efd-ce99-5a56-8fc0-2d9516662909",
+      "type": "cube",
+      "autouv": 0,
+      "box_uv": false,
+      "faces": {
+        "north": {
+          "uv": [
+            7.0,
+            11.0,
+            8.0,
+            15.0
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            12.0,
+            0.0,
+            16.0,
+            4.0
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            7.0,
+            11.0,
+            8.0,
+            15.0
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            7.0,
+            11.0,
+            8.0,
+            15.0
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            8.0,
+            6.0,
+            15.0,
+            10.0
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "origin": [
+        8,
+        3.5,
+        12.45
+      ],
+      "rotation": [
+        -22.5,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "west fluix inlay",
+      "from": [
+        3.55,
+        3.2,
+        6
+      ],
+      "to": [
+        4.8,
+        6.85,
+        10
+      ],
+      "uuid": "26084544-7cce-5658-973e-28ee2f0c4bb3",
+      "type": "cube",
+      "autouv": 0,
+      "box_uv": false,
+      "faces": {
+        "north": {
+          "uv": [
+            7.0,
+            11.0,
+            8.0,
+            15.0
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            7.0,
+            11.0,
+            8.0,
+            15.0
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            7.0,
+            11.0,
+            8.0,
+            15.0
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            12.0,
+            0.0,
+            16.0,
+            4.0
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            8.0,
+            6.0,
+            15.0,
+            10.0
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "origin": [
+        3.55,
+        3.5,
+        8
+      ],
+      "rotation": [
+        0,
+        0,
+        -22.5
+      ]
+    },
+    {
+      "name": "east fluix inlay",
+      "from": [
+        11.2,
+        3.2,
+        6
+      ],
+      "to": [
+        12.45,
+        6.85,
+        10
+      ],
+      "uuid": "24606cb5-bf9c-5464-8718-6565c2143209",
+      "type": "cube",
+      "autouv": 0,
+      "box_uv": false,
+      "faces": {
+        "north": {
+          "uv": [
+            7.0,
+            11.0,
+            8.0,
+            15.0
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            7.0,
+            11.0,
+            8.0,
+            15.0
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            12.0,
+            0.0,
+            16.0,
+            4.0
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            7.0,
+            11.0,
+            8.0,
+            15.0
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            8.0,
+            6.0,
+            15.0,
+            10.0
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "origin": [
+        12.45,
+        3.5,
+        8
+      ],
+      "rotation": [
+        0,
+        0,
+        22.5
+      ]
+    },
+    {
+      "name": "Lower collar",
+      "from": [
+        4.75,
+        7,
+        4.75
+      ],
+      "to": [
+        11.25,
+        7.75,
+        11.25
+      ],
+      "uuid": "623e4bf5-0cd8-5743-8f05-891ed880778b",
+      "type": "cube",
+      "autouv": 0,
+      "box_uv": false,
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            9.5,
+            5.0,
+            11.5
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            0.0,
+            9.5,
+            5.0,
+            11.5
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            0.0,
+            9.5,
+            5.0,
+            11.5
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            0.0,
+            9.5,
+            5.0,
+            11.5
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            9.0,
+            10.0,
+            15.0,
+            16.0
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            9.0,
+            10.0,
+            15.0,
+            16.0
+          ],
+          "texture": 0
+        }
+      }
+    },
+    {
+      "name": "Fluix band",
+      "from": [
+        5.5,
+        7.75,
+        5.5
+      ],
+      "to": [
+        10.5,
+        8.25,
+        10.5
+      ],
+      "uuid": "d62bd43b-7d8c-5042-87b8-84a585cec4e3",
+      "type": "cube",
+      "autouv": 0,
+      "box_uv": false,
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            12.0,
+            6.0,
+            13.0
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            0.0,
+            12.0,
+            6.0,
+            13.0
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            0.0,
+            12.0,
+            6.0,
+            13.0
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            0.0,
+            12.0,
+            6.0,
+            13.0
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      }
+    },
+    {
+      "name": "Flat lens",
+      "from": [
+        5,
+        8.25,
+        5
+      ],
+      "to": [
+        11,
+        9,
+        11
+      ],
+      "uuid": "451ede43-1d94-51f1-b3e1-29774660b562",
+      "type": "cube",
+      "autouv": 0,
+      "box_uv": false,
+      "faces": {
+        "north": {
+          "uv": [
+            0.0,
+            9.5,
+            5.0,
+            11.5
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            0.0,
+            9.5,
+            5.0,
+            11.5
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            0.0,
+            9.5,
+            5.0,
+            11.5
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            0.0,
+            9.5,
+            5.0,
+            11.5
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            6.0,
+            0.0,
+            12.0,
+            6.0
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            9.0,
+            10.0,
+            15.0,
+            16.0
+          ],
+          "texture": 0
+        }
+      }
+    }
+  ],
+  "groups": [
+    {
+      "name": "01 · 连接座",
+      "uuid": "7f93d4a6-8208-51f2-b1df-d9aa2db19fee",
+      "origin": [
+        8,
+        0,
+        8
+      ],
+      "children": []
+    },
+    {
+      "name": "02 · 石英外壳",
+      "uuid": "c101630d-2124-55a3-8968-6bb7401c8aea",
+      "origin": [
+        8,
+        0,
+        8
+      ],
+      "children": []
+    },
+    {
+      "name": "03 · 平口投射盘",
+      "uuid": "7b06d405-06e6-5185-bc0a-c2ae66f31d6f",
+      "origin": [
+        8,
+        0,
+        8
+      ],
+      "children": []
+    }
+  ],
+  "outliner": [
+    {
+      "uuid": "7f93d4a6-8208-51f2-b1df-d9aa2db19fee",
+      "isOpen": true,
+      "children": [
+        "3150ceee-2322-50b4-a6bb-5dae38c6dbc2",
+        "7ed210f5-f471-5fef-97b0-35e1ef5a9c63"
+      ]
+    },
+    {
+      "uuid": "c101630d-2124-55a3-8968-6bb7401c8aea",
+      "isOpen": true,
+      "children": [
+        "f214d212-b467-51c3-bfb4-dd262a4b7b88",
+        "b043977a-b967-55dc-bfef-41186aa4966a",
+        "3d681efd-ce99-5a56-8fc0-2d9516662909",
+        "26084544-7cce-5658-973e-28ee2f0c4bb3",
+        "24606cb5-bf9c-5464-8718-6565c2143209"
+      ]
+    },
+    {
+      "uuid": "7b06d405-06e6-5185-bc0a-c2ae66f31d6f",
+      "isOpen": true,
+      "children": [
+        "623e4bf5-0cd8-5743-8f05-891ed880778b",
+        "d62bd43b-7d8c-5042-87b8-84a585cec4e3",
+        "451ede43-1d94-51f1-b3e1-29774660b562"
+      ]
+    }
+  ],
+  "textures": [
+    {
+      "name": "projector_base.png",
+      "id": "dock",
+      "uuid": "09184922-9ddc-563a-8b76-5604c1b63467",
+      "namespace": "meprojector",
+      "folder": "block",
+      "width": 32,
+      "height": 32,
+      "uv_width": 16,
+      "uv_height": 16,
+      "internal": true,
+      "source": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAADiElEQVR4nMVWTUhUURQ+M9yVEC2CWY3lPNQmEtRAgghMCZH+SCqhRUGEC0FwadA6qKUguBBp0SKwJLEfbAjNTSBKo6BlzjBTOqvZRRC0ceK7b87zvOt9b/zLPtC5c++59/x958yJ9Nx/WGpobiTHiRMjlyvoT3NvOb1E2ew3qq09SRK4D+BcArJDw48p971IzwdX6WzMlZsrLtHt/iQ5NTFSuHzvbidtFIq+y9qAmpi3bj3fQE/L62s3LvvOoAC42H7Gtzc5vvUWlHd1lO+kYMgfvVTwEspxgT1nT9gzjgQ+cQblfb0PqLD+g47+TtCR5KY+/7UapZ9VeYofP6E93wmUDPHEizH9KOPjdEo/dv1Wt89jAHIt9b0+z16lijq882vD2xRh3/XcXTuU9BsAsEf1TZ36+9riFBXW82QD5Fh5dasboS78SzXS2mJiW3pswJkyww7lTBZqIu2NDrsT11FCWnARYZfKAaxhxMT6ppbRsrmCvgtn8B47RpTUZ1E6BEyOvw3ci8I65JcJB+uQI/y5lrpkhIwkIQiHnG/MuhEEsMYeziBjliXe4zcZSn4B4ZBzj0RV7p4NYDsTS+dekBBnjP6+7ojt/sKoYYDjxDXbw8rQNBaGgnDIuVmGO4UCEdBktKJyqXl1L0qvOh6jD9Of9RoEk3XOTLc1p4oGLKeXdIeztWIJKOdWLDucjJRJNshWQmRwaKzERNwNuHMGtfFKd69eOhfxd8IdhswEt/FdGSAirGSpcBr4l09C/mLK5iV/gPYCZbMMD/ccG6fTnaf095WprzSSpn+CKP1nKBtTsTeQbSCa4x2UqV1uv4js94HX7z6VbGUbBqR4ZPSRWwVtrTdLcsQC2Wyj1czsS6uxNsJWgoycMg8xlJgzXxi419clWkrcgvk+BhrgQnuHT7EcehQdEHhysoE7JX/CyUx+3jWgIKwJIpdNZuVLtiQ7GgOPm/fke6aRKpOfj7A1+4FMGyvGzAjwz7tM0cxs2YC2MgnTbzLeLCjndwBDRPOVulAyBs2M7v2Eb0aQULBWD6OU0IpgBCtm5ZJQDDnGy3M5LfM7dzoGvGkZFSPfUkiBu3TTsPB+K4eHAWX2gTCEpQClBpZDhicleA48Sz3xJiWuhMxoSBUEQcpWakDezFheB0EdVBXAc/aO2W6yX8p6BtAeETTtyjo3h1sbDqwTIj3chMxWzLC14r9LhjElnksqnAAAAABJRU5ErkJggg=="
+    }
+  ]
+}
