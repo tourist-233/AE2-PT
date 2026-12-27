@@ -33,6 +33,7 @@ import appeng.util.ConfigInventory;
 import appeng.util.inv.PlayerInternalInventory;
 import appeng.helpers.InventoryAction;
 import appeng.menu.SlotSemantics;
+import appeng.menu.slot.AppEngSlot;
 import appeng.menu.guisync.GuiSync;
 import appeng.menu.implementations.MenuTypeBuilder;
 import appeng.menu.me.common.MEStorageMenu;
@@ -107,6 +108,14 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
         super(TYPE, id, playerInventory, host, false);
         personal = state;
         device = host;
+
+        // 保留 AE2 的槽号和实物库存；投影仪暂不提供设备或网络工具的升级卡面板。
+        for (var semantic : List.of(SlotSemantics.UPGRADE, SlotSemantics.TOOLBOX)) {
+            for (var slot : getSlots(semantic)) {
+                if (slot instanceof AppEngSlot aeSlot) aeSlot.setSlotEnabled(false);
+                slot.x = slot.y = -10000;
+            }
+        }
 
         Player player = playerInventory.player;
         if (isServerSide()) {

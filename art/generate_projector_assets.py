@@ -94,9 +94,9 @@ beam = Image.new('RGBA', (32, 32))
 for y in range(32):
     for x in range(32):
         t = y / 31
-        fade = (1 - abs(x - 15.5) / 16) ** 2
-        intensity = (95 + 115 * t) * fade + (35 if x in (2, 29) else 0)
-        beam.putpixel((x, y), (230, int(238 + 17 * t), 255, int(min(255, intensity))))
+        fade = 1 - abs(x - 15.5) / 16
+        intensity = (110 + 110 * t) * (0.32 + 0.68 * fade) + (64 if x in (1, 30) else 0)
+        beam.putpixel((x, y), (255, 255, 255, int(min(255, intensity))))
 beam.save(RES/'textures/block/projection_beam.png')
 save(RES/'models/block/me_projector.json', {'parent':'minecraft:block/block',
     'textures':{'dock':'meprojector:block/projector_base','particle':'#dock'},'elements':parts})

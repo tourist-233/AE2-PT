@@ -203,7 +203,7 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
         repo.updateView();
     }
 
-    /** 把菜单自带的槽位移到材质图片画好的格子上；升级槽没有对应位置，移出屏幕。 */
+    /** 把菜单自带的槽位移到材质图片画好的格子上。 */
     private void positionSlots() {
         equipmentSlots.clear();
         Inventory playerInventory = minecraft.player.getInventory();
@@ -240,10 +240,6 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
             slot.y = HOTBAR_Y;
         }
 
-        for (Slot slot : menu.getSlots(SlotSemantics.UPGRADE)) {
-            slot.x = -10000;
-            slot.y = -10000;
-        }
     }
 
     private void createPatternSearchField() {
@@ -397,8 +393,9 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
 
         craftingStatusButton = new TabButton(Icon.CRAFT_HAMMER, GuiText.CraftingStatus.text(),
                 button -> PacketDistributor.sendToServer(SwitchGuisPacket.openSubMenu(CraftingStatusMenu.TYPE)));
-        // 一半盖在界面顶边上，和原版终端的合成状态按钮一致。
-        craftingStatusButton.setPosition(leftPos + imageWidth - 20, topPos - 11);
+        // AE2 base_terminal：195px 面板中，20px 按钮位于 (171, -5)。
+        craftingStatusButton.setSize(20, 20);
+        craftingStatusButton.setPosition(leftPos + imageWidth - 24, topPos - 5);
         addRenderableWidget(craftingStatusButton);
     }
 
@@ -566,6 +563,11 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
 
     @Override
     public void drawFG(GuiGraphics guiGraphics, int offsetX, int offsetY, int mouseX, int mouseY) {
+        // 两种视图共用 AE2 的任务计数；首次同步前的 -1 也显示为 0。
+        int countX = craftingStatusButton.getX() - leftPos + (craftingStatusButton.getWidth() - 18) / 2;
+        int countY = craftingStatusButton.getY() - topPos + (craftingStatusButton.getHeight() - 18) / 2;
+        StackSizeRenderer.renderSizeLabel(guiGraphics, font, countX, countY,
+                Integer.toString(Math.max(0, menu.activeCraftingJobs)));
         if (patternView) return;
         int titleWidth = font.width(title);
         int availableWidth = SEARCH_X - TITLE_X - 4;
@@ -576,13 +578,6 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
         guiGraphics.pose().scale(scale, scale, 1);
         guiGraphics.drawString(font, title, 0, 0, 0x413F54, false);
         guiGraphics.pose().popPose();
-
-        if (patternView) return;
-        int maxScroll = getMaxScroll();
-        if (maxScroll > 0) {
-            String scrollLabel = (scrollbar.getCurrentScroll() + 1) + "/" + (maxScroll + 1);
-            guiGraphics.drawString(font, scrollLabel, imageWidth - 26 - font.width(scrollLabel), 3, 0x413F54, false);
-        }
     }
 
     @Override
