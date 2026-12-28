@@ -24,6 +24,9 @@ import appeng.core.definitions.AEBlocks;
 import appeng.api.implementations.blockentities.PatternContainerGroup;
 import appeng.api.config.ShowPatternProviders;
 import appeng.helpers.patternprovider.PatternContainer;
+import appeng.helpers.patternprovider.PatternProviderLogicHost;
+import appeng.api.config.Settings;
+import appeng.api.config.YesNo;
 import appeng.api.inventories.InternalInventory;
 import appeng.api.networking.IGrid;
 import appeng.api.stacks.AEItemKey;
@@ -74,6 +77,7 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
     // 仅共享本 tick 同一网络的机器列表，筛选、槽位与操作仍按菜单实时读取。
     private static final Map<IGrid, List<PatternContainer>> PROVIDER_CACHE = new IdentityHashMap<>();
     private boolean patternView;
+    private boolean managingVisibility;
     private long lastProviderTick = Long.MIN_VALUE;
     private ShowPatternProviders lastFilter;
     private static final String RENAME_ACTION = "ProjectorRename";
@@ -145,6 +149,8 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
             if (click != null) clickPattern(click.providerId(), click.slot(), click.action());
         });
         registerClientAction("ProjectorShownProviders", ShowPatternProviders.class, this::setShownProviders);
+        registerClientAction("ProjectorManageVisibility", Boolean.class, this::manageVisibility);
+        registerClientAction("ProjectorSetVisibility", VisibilityChange.class, this::setProviderVisibility);
         registerClientAction("ProjectorPatternQuickMove", PatternQuickMove.class, this::quickMovePattern);
         registerClientAction(RENAME_ACTION, String.class, this::renameAnvilItem);
         registerClientAction(INPUTS_TO_ME_ACTION, WorkstationMode.class, mode -> transferWorkstationInputs(mode, true));
@@ -478,6 +484,7 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
     public void setPatternView(boolean selected) {
         if (patternView == selected) return;
         patternView = selected;
+        if (!selected) managingVisibility = false;
         if (isClientSide()) {
             clientPatterns.clear();
             sendClientAction(PATTERN_VIEW_ACTION, selected);
@@ -539,7 +546,7 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
             for (var provider : PROVIDER_CACHE.computeIfAbsent(grid, ProjectorTerminalMenu::scanProviders)) {
                 if (provider.getGrid() != grid || !isPatternProviderVisible(provider)) continue;
                 visible.add(provider);
-                if (shownProviders == ShowPatternProviders.NOT_FULL) pinnedProviders.add(provider);
+                if (!managingVisibility && shownProviders == ShowPatternProviders.NOT_FULL) pinnedProviders.add(provider);
                 var tracker = patternProviders.computeIfAbsent(provider, container -> {
                     var created = new ProviderTracker(container, nextProviderId++);
                     providersById.put(created.id, created);
@@ -567,6 +574,7 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
     }
 
     private boolean isPatternProviderVisible(PatternContainer provider) {
+        if (managingVisibility) return true;
         return switch (shownProviders) {
             case ALL -> true;
             case VISIBLE -> provider.isVisibleInTerminal();
@@ -584,6 +592,33 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
     private boolean isPatternProviderAccessible(PatternContainer provider, IGrid grid) {
         return grid != null && provider.getGrid() == grid && grid.getActiveMachines(provider.getClass()).contains(provider)
                 && isPatternProviderVisible(provider);
+    }
+
+    public boolean isManagingVisibility() { return managingVisibility; }
+
+    public void manageVisibility(Boolean enabled) {
+        if (!patternView || enabled == null || enabled == managingVisibility || !stillValid(getPlayer())) return;
+        managingVisibility = enabled;
+        if (isClientSide()) sendClientAction("ProjectorManageVisibility", enabled);
+        else {
+            pinnedProviders.clear();
+            lastFilter = null;
+            broadcastChanges();
+        }
+    }
+
+    public record VisibilityChange(long id, boolean visible) {}
+
+    public void setProviderVisibility(VisibilityChange change) {
+        if (!managingVisibility || change == null || !stillValid(getPlayer()) || !getCarried().isEmpty()) return;
+        if (isClientSide()) {
+            sendClientAction("ProjectorSetVisibility", change);
+            return;
+        }
+        var target = tracker(change.id());
+        if (target == null || !(target.container instanceof PatternProviderLogicHost host)) return;
+        host.getConfigManager().putSetting(Settings.PATTERN_ACCESS_TERMINAL, change.visible() ? YesNo.YES : YesNo.NO);
+        refreshProvider(target);
     }
 
     public void setShownProviders(ShowPatternProviders value) {
@@ -728,7 +763,9 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
             inventory = provider.getTerminalPatternInventory();
             var group = provider.getTerminalGroup();
             long order = provider.getTerminalSortOrder();
+            boolean visible = provider.isVisibleInTerminal();
             if (snapshot != null && snapshot.group().equals(group) && snapshot.sortOrder() == order
+                    && snapshot.visible() == visible
                     && snapshot.patterns().size() == inventory.size()) {
                 boolean changed = false;
                 for (int i = 0; i < inventory.size(); i++) {
@@ -741,7 +778,8 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
             }
             var stacks = new ArrayList<ItemStack>(inventory.size());
             for (int i = 0; i < inventory.size(); i++) stacks.add(inventory.getStackInSlot(i).copy());
-            snapshot = new ClientboundPatternListPayload.Provider(group, id, order, stacks);
+            snapshot = new ClientboundPatternListPayload.Provider(group, id, order, visible,
+                    provider instanceof PatternProviderLogicHost, stacks);
             return true;
         }
     }

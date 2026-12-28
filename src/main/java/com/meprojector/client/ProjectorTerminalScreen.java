@@ -163,6 +163,7 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
     private boolean patternView;
     private ViewButton storageViewButton, patternViewButton;
     private SettingToggleButton<appeng.api.config.ShowPatternProviders> providerFilterButton;
+    private IconButton visibilityButton, patternSearchButton;
 
     private static ResourceLocation slotIcon(String name) {
         return ResourceLocation.fromNamespaceAndPath(MeProjectorMod.MOD_ID, "textures/guis/slot_" + name + ".png");
@@ -192,10 +193,10 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
         topPos = Math.max(VIEW_BUTTON_SIZE, topPos);
         positionSlots();
         createSearchField();
+        if (patternAccessPanel == null) patternAccessPanel = new PatternAccessPanel(menu, font);
         createPatternSearchField();
         createToolbar();
         if (workstation == null) workstation = new WorkstationPanel(menu, font, minecraft.player);
-        if (patternAccessPanel == null) patternAccessPanel = new PatternAccessPanel(menu, font);
         createViewButtons();
         setPatternView(patternView);
         workstation.init(leftPos, topPos, this::addRenderableWidget);
@@ -243,6 +244,7 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
     }
 
     private void createPatternSearchField() {
+        String previousSearch = patternSearchField == null ? "" : patternSearchField.getValue();
         patternSearchField = new EditBox(font, leftPos + SEARCH_X, topPos + SEARCH_Y, SEARCH_WIDTH, SEARCH_HEIGHT,
                 Component.translatable("gui.meprojector.pattern_access.search"));
         patternSearchField.setMaxLength(64);
@@ -251,6 +253,7 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
         patternSearchField.setTextShadow(false);
         patternSearchField.setVisible(false);
         patternSearchField.setResponder(value -> patternAccessPanel.setSearch(value));
+        patternSearchField.setValue(previousSearch);
         addRenderableWidget(patternSearchField);
     }
 
@@ -312,6 +315,8 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
         layoutToolbarButton(viewModeButton, !selected);
         layoutToolbarButton(typeFilterButton, !selected);
         layoutToolbarButton(providerFilterButton, selected);
+        layoutToolbarButton(visibilityButton, selected);
+        layoutToolbarButton(patternSearchButton, selected);
         layoutToolbarButton(inventorySwitch, true);
     }
 
@@ -389,6 +394,42 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
                 });
         providerFilterButton.setMessage(Component.translatable("gui.meprojector.pattern_access.filter"));
         addRenderableWidget(providerFilterButton);
+        visibilityButton = addRenderableWidget(new IconButton(button -> {
+            if (!menu.getCarried().isEmpty()) return;
+            menu.manageVisibility(!menu.isManagingVisibility());
+            patternAccessPanel.setSearch(patternSearchField.getValue());
+        }) {
+            @Override protected Icon getIcon() {
+                return menu.isManagingVisibility() ? Icon.PATTERN_ACCESS_SHOW : Icon.PATTERN_ACCESS_HIDE;
+            }
+
+            @Override public List<Component> getTooltipMessage() {
+                return List.of(Component.translatable(menu.isManagingVisibility()
+                        ? "gui.meprojector.pattern_access.done" : "gui.meprojector.pattern_access.manage"),
+                        Component.translatable("gui.meprojector.pattern_access.hint"));
+            }
+
+            @Override public void renderWidget(GuiGraphics g, int x, int y, float tick) {
+                renderToolbarButton(g, isHovered(), () -> super.renderWidget(g, x, y, tick));
+            }
+        });
+        patternSearchButton = addRenderableWidget(new IconButton(button -> patternAccessPanel.cycleSearch()) {
+            @Override protected Icon getIcon() { return null; }
+
+            @Override public List<Component> getTooltipMessage() {
+                return List.of(Component.translatable("gui.meprojector.pattern_access.search_mode"),
+                        patternAccessPanel.searchMode().label());
+            }
+
+            @Override public void renderWidget(GuiGraphics g, int x, int y, float tick) {
+                renderToolbarButton(g, isHovered(), () -> super.renderWidget(g, x, y, tick));
+                g.pose().pushPose();
+                g.pose().translate(0, 0, 3);
+                g.blit(PatternAccessPanel.STATES, getX(), getY() + 1,
+                        patternAccessPanel.searchMode().ordinal() * 16, 16, 16, 16, 256, 128);
+                g.pose().popPose();
+            }
+        });
         inventorySwitch = addRenderableWidget(new InventorySwitchButton(this));
 
         craftingStatusButton = new TabButton(Icon.CRAFT_HAMMER, GuiText.CraftingStatus.text(),
@@ -419,6 +460,7 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
         super.containerTick();
         repo.setEnabled(menu.getLinkStatus().connected());
         providerFilterButton.set(menu.shownProviders);
+        providerFilterButton.active = !menu.isManagingVisibility();
     }
 
     @Override

@@ -19,6 +19,7 @@ import appeng.api.crafting.PatternDetailsHelper;
 import appeng.api.implementations.blockentities.PatternContainerGroup;
 import appeng.api.stacks.AEKey;
 import appeng.client.Point;
+import appeng.client.gui.Icon;
 import appeng.client.gui.widgets.Scrollbar;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -55,6 +56,29 @@ final class PatternAccessPanel {
     private List<Provider> snapshot;
     private List<Row> rows = List.of();
     private String search = "";
+    private boolean managing;
+    private SearchMode mode = SearchMode.BOTH;
+
+    enum SearchMode {
+        BOTH, INPUT, OUTPUT;
+
+        Component label() {
+            return Component.translatable("gui.meprojector.pattern_access." + name().toLowerCase(Locale.ROOT));
+        }
+    }
+
+    SearchMode searchMode() { return mode; }
+
+    void cycleSearch() {
+        mode = switch (mode) {
+            case BOTH -> SearchMode.INPUT;
+            case INPUT -> SearchMode.OUTPUT;
+            case OUTPUT -> SearchMode.BOTH;
+        };
+        snapshot = null;
+        setSearch(search);
+        scrollbar.setCurrentScroll(0);
+    }
     private int pressedButtons;
     private boolean scrollbarPressed;
 
@@ -66,18 +90,21 @@ final class PatternAccessPanel {
     }
 
     void setSearch(String search) {
-        String normalized = search.toLowerCase(Locale.ROOT);
+        String normalized = search.strip().toLowerCase(Locale.ROOT);
         var providers = menu.getClientPatternProviders();
-        if (providers == snapshot && this.search.equals(normalized)) return;
+        boolean changed = !this.search.equals(normalized) || managing != menu.isManagingVisibility();
+        if (providers == snapshot && !changed) return;
+        managing = menu.isManagingVisibility();
         snapshot = providers;
         this.search = normalized;
         rebuild();
+        if (changed) scrollbar.setCurrentScroll(0);
     }
 
     private void rebuild() {
         var grouped = new LinkedHashMap<PatternContainerGroup, List<Provider>>();
         for (var provider : snapshot) {
-            if (search.isEmpty() || nameMatches(provider.group().name())
+            if (search.isEmpty() || (mode == SearchMode.BOTH && nameMatches(provider.group().name()))
                     || provider.patterns().stream().anyMatch(this::patternMatches)) {
                 grouped.computeIfAbsent(provider.group(), ignored -> new ArrayList<>()).add(provider);
             }
@@ -91,13 +118,14 @@ final class PatternAccessPanel {
             result.add(new Header(group, providers.size()));
             for (var provider : providers) {
                 int size = provider.patterns().size();
-                for (int offset = 0; offset < size; offset += COLUMNS) {
-                    result.add(new Patterns(provider, offset, Math.min(COLUMNS, size - offset)));
+                int columns = managing ? COLUMNS - 1 : COLUMNS;
+                for (int offset = 0; offset < size; offset += columns) {
+                    result.add(new Patterns(provider, offset, Math.min(columns, size - offset)));
                 }
             }
         }
         rows = List.copyOf(result);
-        scrollbar.setRange(0, rows.size() - VISIBLE_ROWS, 2);
+        scrollbar.setRange(0, Math.max(0, rows.size() - VISIBLE_ROWS), 2);
     }
 
     private boolean nameMatches(Component name) {
@@ -105,18 +133,27 @@ final class PatternAccessPanel {
     }
 
     private boolean patternMatches(ItemStack stack) {
-        return !stack.isEmpty() && preview(stack).outputNames().contains(search);
+        if (stack.isEmpty()) return false;
+        var data = preview(stack);
+        return (mode != SearchMode.OUTPUT && data.inputNames().contains(search))
+                || (mode != SearchMode.INPUT && data.outputNames().contains(search));
     }
 
     private PatternPreview preview(ItemStack stack) {
         return previews.computeIfAbsent(stack, pattern -> {
             var details = PatternDetailsHelper.decodePattern(pattern, menu.getPlayer().level());
-            if (details == null || details.getOutputs().isEmpty()) return new PatternPreview(null, "");
+            if (details == null || details.getOutputs().isEmpty()) return new PatternPreview(null, "", "");
+            var inputs = new StringBuilder();
+            for (var input : details.getInputs()) {
+                for (var option : input.getPossibleInputs()) {
+                    inputs.append(option.what().getDisplayName().getString().toLowerCase(Locale.ROOT)).append('\n');
+                }
+            }
             var names = new StringBuilder();
             for (var output : details.getOutputs()) {
                 names.append(output.what().getDisplayName().getString().toLowerCase(Locale.ROOT)).append('\n');
             }
-            return new PatternPreview(details.getPrimaryOutput().what(), names.toString());
+            return new PatternPreview(details.getPrimaryOutput().what(), inputs.toString(), names.toString());
         });
     }
 
@@ -140,6 +177,10 @@ final class PatternAccessPanel {
             if (row instanceof Header header) {
                 drawHeader(g, font, header, y);
             } else if (row instanceof Patterns patterns) {
+                if (managing && patterns.offset() == 0 && patterns.provider().configurable()) {
+                    var icon = patterns.provider().visible() ? Icon.PATTERN_ACCESS_SHOW : Icon.PATTERN_ACCESS_HIDE;
+                    icon.getBlitter().dest(LEFT + (COLUMNS - 1) * PITCH, y).blit(g);
+                }
                 int width = patterns.count() * PITCH - (PITCH - SLOT_SIZE);
                 g.blit(AE2_PATTERN_PANEL, LEFT, y - 1, LEFT, textureY + PITCH, width, PITCH);
                 for (int col = 0; col < patterns.count(); col++) {
@@ -156,7 +197,7 @@ final class PatternAccessPanel {
                 }
             }
         }
-        if (snapshot.isEmpty()) {
+        if (rows.isEmpty()) {
             var message = Component.translatable("gui.meprojector.pattern_access.empty");
             g.drawString(font, Language.getInstance().getVisualOrder(font.substrByWidth(message, CONTENT_WIDTH - 8)),
                     LEFT + 4, ROW_TOP + 5, TEXT_COLOR, false);
@@ -192,6 +233,12 @@ final class PatternAccessPanel {
         }
         int line = lineAt(mx, my);
         if (line < 0 || !(rows.get(line) instanceof Patterns row)) return true;
+        if (managing) {
+            if (button == 0 && menu.getCarried().isEmpty() && overVisibility(row, line, mx, my)) {
+                menu.setProviderVisibility(new ProjectorTerminalMenu.VisibilityChange(row.provider().id(), !row.provider().visible()));
+            }
+            return true;
+        }
         int col = columnAt(row, line, mx, my);
         if (col < 0) return true;
 
@@ -206,6 +253,11 @@ final class PatternAccessPanel {
         }
         menu.clickPattern(row.provider().id(), row.offset() + col, action);
         return true;
+    }
+
+    private boolean overVisibility(Patterns row, int line, double mx, double my) {
+        return row.offset() == 0 && row.provider().configurable() && slotContains(LEFT + (COLUMNS - 1) * PITCH,
+                ROW_TOP + (line - scrollbar.getCurrentScroll()) * PITCH, mx, my);
     }
 
     boolean drag(double mx, double my, int button) {
@@ -241,6 +293,11 @@ final class PatternAccessPanel {
             return true;
         }
         if (rows.get(line) instanceof Patterns row && menu.getCarried().isEmpty()) {
+            if (managing && overVisibility(row, line, mx, my)) {
+                g.renderTooltip(font, Component.translatable(row.provider().visible()
+                        ? "gui.meprojector.pattern_access.hide" : "gui.meprojector.pattern_access.show"), mouseX, mouseY);
+                return true;
+            }
             int col = columnAt(row, line, mx, my);
             if (col >= 0 && !row.stack(col).isEmpty()) {
                 g.renderTooltip(font, row.stack(col), mouseX, mouseY);
@@ -251,6 +308,7 @@ final class PatternAccessPanel {
     }
 
     void shiftClick(int menuSlot) {
+        if (menu.isManagingVisibility()) return;
         var ids = new LinkedHashSet<Long>();
         for (var row : rows) {
             if (row instanceof Patterns patterns) ids.add(patterns.provider().id());
@@ -284,5 +342,5 @@ final class PatternAccessPanel {
     private record Patterns(Provider provider, int offset, int count) implements Row {
         ItemStack stack(int col) { return provider.patterns().get(offset + col); }
     }
-    private record PatternPreview(AEKey output, String outputNames) {}
+    private record PatternPreview(AEKey output, String inputNames, String outputNames) {}
 }

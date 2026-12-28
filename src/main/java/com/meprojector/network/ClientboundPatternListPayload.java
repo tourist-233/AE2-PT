@@ -26,6 +26,8 @@ public record ClientboundPatternListPayload(int containerId, long providerId, Op
             GROUP_CODEC, Provider::group,
             ByteBufCodecs.VAR_LONG, Provider::id,
             ByteBufCodecs.VAR_LONG, Provider::sortOrder,
+            ByteBufCodecs.BOOL, Provider::visible,
+            ByteBufCodecs.BOOL, Provider::configurable,
             ItemStack.OPTIONAL_STREAM_CODEC.apply(ByteBufCodecs.list(4096)), Provider::patterns,
             Provider::new);
     public static final StreamCodec<RegistryFriendlyByteBuf, ClientboundPatternListPayload> STREAM_CODEC = StreamCodec.composite(
@@ -44,7 +46,8 @@ public record ClientboundPatternListPayload(int containerId, long providerId, Op
         });
     }
 
-    public record Provider(PatternContainerGroup group, long id, long sortOrder, List<ItemStack> patterns) {
+    public record Provider(PatternContainerGroup group, long id, long sortOrder, boolean visible,
+            boolean configurable, List<ItemStack> patterns) {
         public Provider { patterns = List.copyOf(patterns); }
     }
 }
