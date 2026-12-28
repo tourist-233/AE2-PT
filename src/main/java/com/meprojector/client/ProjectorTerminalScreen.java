@@ -163,7 +163,7 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
     private boolean patternView;
     private ViewButton storageViewButton, patternViewButton;
     private SettingToggleButton<appeng.api.config.ShowPatternProviders> providerFilterButton;
-    private IconButton visibilityButton, patternSearchButton;
+    private IconButton toggleSlotsButton, patternSearchButton;
 
     private static ResourceLocation slotIcon(String name) {
         return ResourceLocation.fromNamespaceAndPath(MeProjectorMod.MOD_ID, "textures/guis/slot_" + name + ".png");
@@ -315,7 +315,7 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
         layoutToolbarButton(viewModeButton, !selected);
         layoutToolbarButton(typeFilterButton, !selected);
         layoutToolbarButton(providerFilterButton, selected);
-        layoutToolbarButton(visibilityButton, selected);
+        layoutToolbarButton(toggleSlotsButton, selected);
         layoutToolbarButton(patternSearchButton, selected);
         layoutToolbarButton(inventorySwitch, true);
     }
@@ -394,19 +394,15 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
                 });
         providerFilterButton.setMessage(Component.translatable("gui.meprojector.pattern_access.filter"));
         addRenderableWidget(providerFilterButton);
-        visibilityButton = addRenderableWidget(new IconButton(button -> {
-            if (!menu.getCarried().isEmpty()) return;
-            menu.manageVisibility(!menu.isManagingVisibility());
-            patternAccessPanel.setSearch(patternSearchField.getValue());
-        }) {
+        // 与 EAE Plus 扩展样板管理终端的「隐藏槽位 / 显示槽位」按钮一致：显示槽位时画隐藏图标，反之为显示图标。
+        toggleSlotsButton = addRenderableWidget(new IconButton(button -> patternAccessPanel.toggleSlots()) {
             @Override protected Icon getIcon() {
-                return menu.isManagingVisibility() ? Icon.PATTERN_ACCESS_SHOW : Icon.PATTERN_ACCESS_HIDE;
+                return patternAccessPanel.slotsHidden() ? Icon.PATTERN_ACCESS_SHOW : Icon.PATTERN_ACCESS_HIDE;
             }
 
             @Override public List<Component> getTooltipMessage() {
-                return List.of(Component.translatable(menu.isManagingVisibility()
-                        ? "gui.meprojector.pattern_access.done" : "gui.meprojector.pattern_access.manage"),
-                        Component.translatable("gui.meprojector.pattern_access.hint"));
+                return List.of(Component.translatable(patternAccessPanel.slotsHidden()
+                        ? "gui.meprojector.pattern_access.show_slots" : "gui.meprojector.pattern_access.hide_slots"));
             }
 
             @Override public void renderWidget(GuiGraphics g, int x, int y, float tick) {
@@ -460,7 +456,6 @@ public class ProjectorTerminalScreen extends AEBaseScreen<ProjectorTerminalMenu>
         super.containerTick();
         repo.setEnabled(menu.getLinkStatus().connected());
         providerFilterButton.set(menu.shownProviders);
-        providerFilterButton.active = !menu.isManagingVisibility();
     }
 
     @Override

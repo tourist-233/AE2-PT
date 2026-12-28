@@ -19,7 +19,6 @@ import appeng.api.crafting.PatternDetailsHelper;
 import appeng.api.implementations.blockentities.PatternContainerGroup;
 import appeng.api.stacks.AEKey;
 import appeng.client.Point;
-import appeng.client.gui.Icon;
 import appeng.client.gui.widgets.Scrollbar;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
@@ -56,7 +55,8 @@ final class PatternAccessPanel {
     private List<Provider> snapshot;
     private List<Row> rows = List.of();
     private String search = "";
-    private boolean managing;
+    /** 对应 EAE Plus 扩展样板管理终端的「隐藏槽位」开关：只留供应器分组标题，收起所有样板槽位。 */
+    private boolean slotsHidden;
     private SearchMode mode = SearchMode.BOTH;
 
     enum SearchMode {
@@ -68,6 +68,14 @@ final class PatternAccessPanel {
     }
 
     SearchMode searchMode() { return mode; }
+
+    boolean slotsHidden() { return slotsHidden; }
+
+    void toggleSlots() {
+        slotsHidden = !slotsHidden;
+        rebuild();
+        scrollbar.setCurrentScroll(0);
+    }
 
     void cycleSearch() {
         mode = switch (mode) {
@@ -92,9 +100,8 @@ final class PatternAccessPanel {
     void setSearch(String search) {
         String normalized = search.strip().toLowerCase(Locale.ROOT);
         var providers = menu.getClientPatternProviders();
-        boolean changed = !this.search.equals(normalized) || managing != menu.isManagingVisibility();
+        boolean changed = !this.search.equals(normalized);
         if (providers == snapshot && !changed) return;
-        managing = menu.isManagingVisibility();
         snapshot = providers;
         this.search = normalized;
         rebuild();
@@ -116,9 +123,10 @@ final class PatternAccessPanel {
             var providers = grouped.get(group);
             providers.sort(Comparator.comparingLong(Provider::sortOrder));
             result.add(new Header(group, providers.size()));
+            if (slotsHidden) continue;
             for (var provider : providers) {
                 int size = provider.patterns().size();
-                int columns = managing ? COLUMNS - 1 : COLUMNS;
+                int columns = COLUMNS;
                 for (int offset = 0; offset < size; offset += columns) {
                     result.add(new Patterns(provider, offset, Math.min(columns, size - offset)));
                 }
@@ -177,10 +185,6 @@ final class PatternAccessPanel {
             if (row instanceof Header header) {
                 drawHeader(g, font, header, y);
             } else if (row instanceof Patterns patterns) {
-                if (managing && patterns.offset() == 0 && patterns.provider().configurable()) {
-                    var icon = patterns.provider().visible() ? Icon.PATTERN_ACCESS_SHOW : Icon.PATTERN_ACCESS_HIDE;
-                    icon.getBlitter().dest(LEFT + (COLUMNS - 1) * PITCH, y).blit(g);
-                }
                 int width = patterns.count() * PITCH - (PITCH - SLOT_SIZE);
                 g.blit(AE2_PATTERN_PANEL, LEFT, y - 1, LEFT, textureY + PITCH, width, PITCH);
                 for (int col = 0; col < patterns.count(); col++) {
@@ -233,12 +237,6 @@ final class PatternAccessPanel {
         }
         int line = lineAt(mx, my);
         if (line < 0 || !(rows.get(line) instanceof Patterns row)) return true;
-        if (managing) {
-            if (button == 0 && menu.getCarried().isEmpty() && overVisibility(row, line, mx, my)) {
-                menu.setProviderVisibility(new ProjectorTerminalMenu.VisibilityChange(row.provider().id(), !row.provider().visible()));
-            }
-            return true;
-        }
         int col = columnAt(row, line, mx, my);
         if (col < 0) return true;
 
@@ -253,11 +251,6 @@ final class PatternAccessPanel {
         }
         menu.clickPattern(row.provider().id(), row.offset() + col, action);
         return true;
-    }
-
-    private boolean overVisibility(Patterns row, int line, double mx, double my) {
-        return row.offset() == 0 && row.provider().configurable() && slotContains(LEFT + (COLUMNS - 1) * PITCH,
-                ROW_TOP + (line - scrollbar.getCurrentScroll()) * PITCH, mx, my);
     }
 
     boolean drag(double mx, double my, int button) {
@@ -293,11 +286,6 @@ final class PatternAccessPanel {
             return true;
         }
         if (rows.get(line) instanceof Patterns row && menu.getCarried().isEmpty()) {
-            if (managing && overVisibility(row, line, mx, my)) {
-                g.renderTooltip(font, Component.translatable(row.provider().visible()
-                        ? "gui.meprojector.pattern_access.hide" : "gui.meprojector.pattern_access.show"), mouseX, mouseY);
-                return true;
-            }
             int col = columnAt(row, line, mx, my);
             if (col >= 0 && !row.stack(col).isEmpty()) {
                 g.renderTooltip(font, row.stack(col), mouseX, mouseY);
@@ -308,7 +296,6 @@ final class PatternAccessPanel {
     }
 
     void shiftClick(int menuSlot) {
-        if (menu.isManagingVisibility()) return;
         var ids = new LinkedHashSet<Long>();
         for (var row : rows) {
             if (row instanceof Patterns patterns) ids.add(patterns.provider().id());

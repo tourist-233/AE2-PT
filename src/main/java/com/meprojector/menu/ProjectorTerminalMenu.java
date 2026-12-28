@@ -26,7 +26,6 @@ import appeng.api.config.ShowPatternProviders;
 import appeng.helpers.patternprovider.PatternContainer;
 import appeng.helpers.patternprovider.PatternProviderLogicHost;
 import appeng.api.config.Settings;
-import appeng.api.config.YesNo;
 import appeng.api.inventories.InternalInventory;
 import appeng.api.networking.IGrid;
 import appeng.api.stacks.AEItemKey;
@@ -35,6 +34,7 @@ import appeng.api.stacks.GenericStack;
 import appeng.util.ConfigInventory;
 import appeng.util.inv.PlayerInternalInventory;
 import appeng.helpers.InventoryAction;
+import appeng.menu.SlotSemantic;
 import appeng.menu.SlotSemantics;
 import appeng.menu.slot.AppEngSlot;
 import appeng.menu.guisync.GuiSync;
@@ -77,7 +77,6 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
     // 仅共享本 tick 同一网络的机器列表，筛选、槽位与操作仍按菜单实时读取。
     private static final Map<IGrid, List<PatternContainer>> PROVIDER_CACHE = new IdentityHashMap<>();
     private boolean patternView;
-    private boolean managingVisibility;
     private long lastProviderTick = Long.MIN_VALUE;
     private ShowPatternProviders lastFilter;
     private static final String RENAME_ACTION = "ProjectorRename";
@@ -102,6 +101,16 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
     @GuiSync(111) public int anvilCost;
     @GuiSync(112) public ResourceLocation selectedStoneRecipe;
 
+    /** 投影仪终端自绘界面会摆放的槽位语义；名单之外的槽位属于被禁用的面板或附属模组，统一移出屏幕。 */
+    private static final Set<SlotSemantic> OWNED_SLOT_SEMANTICS = Set.of(
+            SlotSemantics.PLAYER_INVENTORY, SlotSemantics.PLAYER_HOTBAR,
+            SlotSemantics.BLANK_PATTERN, SlotSemantics.ENCODED_PATTERN,
+            SlotSemantics.CRAFTING_GRID, SlotSemantics.CRAFTING_RESULT,
+            SlotSemantics.PROCESSING_INPUTS, SlotSemantics.PROCESSING_OUTPUTS,
+            SlotSemantics.STONECUTTING_INPUT,
+            SlotSemantics.SMITHING_TABLE_TEMPLATE, SlotSemantics.SMITHING_TABLE_BASE,
+            SlotSemantics.SMITHING_TABLE_ADDITION);
+
     static ProjectorTerminalMenu create(int id, Inventory inventory, MeProjectorBlockEntity device) {
         var state = new PlayerTerminalState(inventory.player, device);
         return device.withMenuState(state, () -> new ProjectorTerminalMenu(id, inventory, device, state));
@@ -112,14 +121,6 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
         super(TYPE, id, playerInventory, host, false);
         personal = state;
         device = host;
-
-        // 保留 AE2 的槽号和实物库存；投影仪暂不提供设备或网络工具的升级卡面板。
-        for (var semantic : List.of(SlotSemantics.UPGRADE, SlotSemantics.TOOLBOX)) {
-            for (var slot : getSlots(semantic)) {
-                if (slot instanceof AppEngSlot aeSlot) aeSlot.setSlotEnabled(false);
-                slot.x = slot.y = -10000;
-            }
-        }
 
         Player player = playerInventory.player;
         if (isServerSide()) {
@@ -143,14 +144,13 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
         var access = isServerSide() ? ContainerLevelAccess.create(player.level(), getBlockEntity().getBlockPos())
                 : ContainerLevelAccess.NULL;
         workstations = new EmbeddedWorkstations(playerInventory, access, this::getWorkstationMode, this::addSlot);
+        hideForeignSlots(player);
         registerClientAction(MODE_ACTION, WorkstationMode.class, this::selectWorkstation);
         registerClientAction(PATTERN_VIEW_ACTION, Boolean.class, value -> setPatternView(Boolean.TRUE.equals(value)));
         registerClientAction("ProjectorPatternClick", PatternClick.class, click -> {
             if (click != null) clickPattern(click.providerId(), click.slot(), click.action());
         });
         registerClientAction("ProjectorShownProviders", ShowPatternProviders.class, this::setShownProviders);
-        registerClientAction("ProjectorManageVisibility", Boolean.class, this::manageVisibility);
-        registerClientAction("ProjectorSetVisibility", VisibilityChange.class, this::setProviderVisibility);
         registerClientAction("ProjectorPatternQuickMove", PatternQuickMove.class, this::quickMovePattern);
         registerClientAction(RENAME_ACTION, String.class, this::renameAnvilItem);
         registerClientAction(INPUTS_TO_ME_ACTION, WorkstationMode.class, mode -> transferWorkstationInputs(mode, true));
@@ -158,6 +158,31 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
         registerClientAction(STONE_ACTION, String.class, idText -> {
             if (idText != null) selectStonecutterRecipe(ResourceLocation.tryParse(idText));
         });
+    }
+
+    /**
+     * 投影仪终端不提供升级卡/工具箱面板，界面也是完全自绘的。
+     * AE2 自己的 UPGRADE、TOOLBOX 槽只保留槽号和库存；像 Myotus 这类附属会在 MEStorageMenu 构造时
+     * 追加自定义语义的槽位（如 MYO_UPGRADE_SLOT），它们不在 {@link #OWNED_SLOT_SEMANTICS} 里，
+     * 默认停在 (0,0)，会盖在界面左上角（整合包里“多出来的升级槽”）。这里把所有不属于本界面的槽位
+     * 移出屏幕并停用；停用前服务器端槽里已有的物品先退回玩家，避免卡在看不见的槽里。
+     */
+    private void hideForeignSlots(Player player) {
+        boolean serverSide = !player.level().isClientSide();
+        for (Slot slot : slots) {
+            if (slot instanceof EmbeddedWorkstations.WorkSlot || slot instanceof EquipmentItemSlot) continue;
+            if (OWNED_SLOT_SEMANTICS.contains(getSlotSemantic(slot))) continue;
+            if (serverSide) {
+                ItemStack stored = slot.getItem();
+                if (!stored.isEmpty()) {
+                    ItemStack taken = slot.remove(stored.getCount());
+                    if (!taken.isEmpty() && !player.getInventory().add(taken)) player.drop(taken, false);
+                }
+            }
+            slot.x = -10000;
+            slot.y = -10000;
+            if (slot instanceof AppEngSlot aeSlot) aeSlot.setSlotEnabled(false);
+        }
     }
 
     public WorkstationMode getWorkstationMode() { return workstationMode; }
@@ -484,7 +509,6 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
     public void setPatternView(boolean selected) {
         if (patternView == selected) return;
         patternView = selected;
-        if (!selected) managingVisibility = false;
         if (isClientSide()) {
             clientPatterns.clear();
             sendClientAction(PATTERN_VIEW_ACTION, selected);
@@ -546,7 +570,7 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
             for (var provider : PROVIDER_CACHE.computeIfAbsent(grid, ProjectorTerminalMenu::scanProviders)) {
                 if (provider.getGrid() != grid || !isPatternProviderVisible(provider)) continue;
                 visible.add(provider);
-                if (!managingVisibility && shownProviders == ShowPatternProviders.NOT_FULL) pinnedProviders.add(provider);
+                if (shownProviders == ShowPatternProviders.NOT_FULL) pinnedProviders.add(provider);
                 var tracker = patternProviders.computeIfAbsent(provider, container -> {
                     var created = new ProviderTracker(container, nextProviderId++);
                     providersById.put(created.id, created);
@@ -574,7 +598,6 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
     }
 
     private boolean isPatternProviderVisible(PatternContainer provider) {
-        if (managingVisibility) return true;
         return switch (shownProviders) {
             case ALL -> true;
             case VISIBLE -> provider.isVisibleInTerminal();
@@ -592,33 +615,6 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
     private boolean isPatternProviderAccessible(PatternContainer provider, IGrid grid) {
         return grid != null && provider.getGrid() == grid && grid.getActiveMachines(provider.getClass()).contains(provider)
                 && isPatternProviderVisible(provider);
-    }
-
-    public boolean isManagingVisibility() { return managingVisibility; }
-
-    public void manageVisibility(Boolean enabled) {
-        if (!patternView || enabled == null || enabled == managingVisibility || !stillValid(getPlayer())) return;
-        managingVisibility = enabled;
-        if (isClientSide()) sendClientAction("ProjectorManageVisibility", enabled);
-        else {
-            pinnedProviders.clear();
-            lastFilter = null;
-            broadcastChanges();
-        }
-    }
-
-    public record VisibilityChange(long id, boolean visible) {}
-
-    public void setProviderVisibility(VisibilityChange change) {
-        if (!managingVisibility || change == null || !stillValid(getPlayer()) || !getCarried().isEmpty()) return;
-        if (isClientSide()) {
-            sendClientAction("ProjectorSetVisibility", change);
-            return;
-        }
-        var target = tracker(change.id());
-        if (target == null || !(target.container instanceof PatternProviderLogicHost host)) return;
-        host.getConfigManager().putSetting(Settings.PATTERN_ACCESS_TERMINAL, change.visible() ? YesNo.YES : YesNo.NO);
-        refreshProvider(target);
     }
 
     public void setShownProviders(ShowPatternProviders value) {
