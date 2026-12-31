@@ -16,6 +16,7 @@
   "gui.meprojector.pattern_access.toggle_slots": "Toggle slot visibility",
   "gui.meprojector.pattern_access.hide_slots": "Hide slots",
   "gui.meprojector.pattern_access.show_slots": "Show slots",
+  "gui.meprojector.pattern_access.hidden_slots": "%s slots not displayed",
   "gui.meprojector.pattern_access.filter": "Show pattern providers",
   "gui.meprojector.pattern_access.empty": "No pattern providers found",
   "gui.meprojector.anvil_name": "Item name",

@@ -16,6 +16,7 @@
   "gui.meprojector.pattern_access.toggle_slots": "切换槽位显示",
   "gui.meprojector.pattern_access.hide_slots": "隐藏槽位",
   "gui.meprojector.pattern_access.show_slots": "显示槽位",
+  "gui.meprojector.pattern_access.hidden_slots": "%s槽位未显示",
   "gui.meprojector.pattern_access.filter": "显示样板容器",
   "gui.meprojector.pattern_access.empty": "未找到样板容器",
   "gui.meprojector.anvil_name": "物品名称",

@@ -135,8 +135,6 @@ final class PatternEncodingPanel {
         encode.setSize(16, 16);
         encode.setPosition(patternScreenX(), patternScreenY(
                 (ProjectorTerminalScreen.BLANK_PATTERN_Y + ProjectorTerminalScreen.ENCODED_PATTERN_Y) / 2));
-        substitute.setPosition(x + 63, y + 4);
-        substituteFluids.setPosition(x + 74, y + 4);
         cycle.setPosition(x + 64, y + 8);
         previousOutput.setPosition(x + 64, y + 20);
         nextOutput.setPosition(x + 64, y + 46);
@@ -163,7 +161,8 @@ final class PatternEncodingPanel {
             for (Slot slot : encodingSlots) hide(slot);
             boolean visible = mode != null;
             encode.setVisibility(visible);
-            clear.setVisibility(visible);
+            // 原版 AE2 的切石机样板模式没有清除按钮，这里同样不显示。
+            clear.setVisibility(visible && mode != EncodingMode.STONECUTTING);
             substitute.setVisibility(mode == EncodingMode.CRAFTING || mode == EncodingMode.SMITHING_TABLE);
             substituteFluids.setVisibility(mode == EncodingMode.CRAFTING);
             cycle.setVisibility(mode == EncodingMode.PROCESSING);
@@ -188,18 +187,26 @@ final class PatternEncodingPanel {
     }
 
     private void positionSlots() {
-        clear.setPosition(x + (mode == EncodingMode.STONECUTTING ? 10 : 64), y + 56);
         switch (mode) {
             case CRAFTING -> {
+                // 原版 AE2 样板编码终端：清除 / 替换 / 流体替换紧贴 3x3 合成格右侧，与第一行格子上边对齐。
+                clear.setPosition(x + 61, y + 8);
+                substitute.setPosition(x + 71, y + 8);
+                substituteFluids.setPosition(x + 81, y + 8);
                 var grid = menu.getCraftingGridSlots();
                 for (int i = 0; i < grid.length; i++) place(grid[i], 6 + i % 3 * PITCH, 9 + i / 3 * PITCH);
             }
             case SMITHING_TABLE -> {
+                // 锻造样板：清除 / 替换放在第一格（锻造模板槽）下方，垂直间距取原版样式 151-140=11px（槽底 44 + 11 = 55）。
+                clear.setPosition(x + 5, y + 55);
+                substitute.setPosition(x + 15, y + 55);
                 place(menu.getSmithingTableTemplateSlot(), 6, 28);
                 place(menu.getSmithingTableBaseSlot(), 24, 28);
                 place(menu.getSmithingTableAdditionSlot(), 42, 28);
             }
             case PROCESSING -> {
+                // 处理样板维持原有布局不变。
+                clear.setPosition(x + 64, y + 56);
                 positionProcessingInputs();
                 positionProcessingOutputs();
             }

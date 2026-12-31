@@ -38,6 +38,8 @@ final class PatternAccessPanel {
     private static final int SLOT_SIZE = 16;
     private static final int PITCH = 18;
     private static final int VISIBLE_ROWS = 10;
+    /** 汇总槽标记：一个供应器的所有空样板槽压缩成这一格，格上显示未显示的空槽数量。 */
+    private static final int SUMMARY_SLOT = -1;
     private static final int TEXT_COLOR = 0xFF413F54;
     private static final int SCROLLBAR_X = 134;
     private static final int SCROLLBAR_WIDTH = 7;
@@ -125,10 +127,16 @@ final class PatternAccessPanel {
             result.add(new Header(group, providers.size()));
             if (slotsHidden) continue;
             for (var provider : providers) {
-                int size = provider.patterns().size();
-                int columns = COLUMNS;
-                for (int offset = 0; offset < size; offset += columns) {
-                    result.add(new Patterns(provider, offset, Math.min(columns, size - offset)));
+                // 与 WCWT 样板管理区一致：只列已有样板的槽位，其余空槽压缩成末尾一个汇总槽。
+                var displayed = new ArrayList<Integer>();
+                var stacks = provider.patterns();
+                for (int i = 0; i < stacks.size(); i++) {
+                    if (!stacks.get(i).isEmpty()) displayed.add(i);
+                }
+                if (stacks.size() > displayed.size()) displayed.add(SUMMARY_SLOT);
+                for (int offset = 0; offset < displayed.size(); offset += COLUMNS) {
+                    int end = Math.min(displayed.size(), offset + COLUMNS);
+                    result.add(new Patterns(provider, List.copyOf(displayed.subList(offset, end))));
                 }
             }
         }
@@ -189,6 +197,9 @@ final class PatternAccessPanel {
                 g.blit(AE2_PATTERN_PANEL, LEFT, y - 1, LEFT, textureY + PITCH, width, PITCH);
                 for (int col = 0; col < patterns.count(); col++) {
                     int x = LEFT + col * PITCH;
+                    if (patterns.summary(col)) {
+                        drawHiddenSlotCount(g, font, x, y, patterns.hiddenSlots());
+                    }
                     ItemStack stack = patterns.stack(col);
                     if (!stack.isEmpty()) {
                         AEKey output = preview(stack).output();
@@ -207,6 +218,16 @@ final class PatternAccessPanel {
                     LEFT + 4, ROW_TOP + 5, TEXT_COLOR, false);
         }
         scrollbar.drawForegroundLayer(g, scrollbar.getBounds(), new Point(mouseX, mouseY));
+    }
+
+    /** WCWT 式汇总槽角标：空槽数量右对齐画在槽位右上角（0.75 倍字号、白色带阴影）。 */
+    private static void drawHiddenSlotCount(GuiGraphics g, Font font, int x, int y, int hiddenSlots) {
+        String count = Integer.toString(hiddenSlots);
+        g.pose().pushPose();
+        g.pose().translate(x + SLOT_SIZE, y - 1, 0);
+        g.pose().scale(0.75F, 0.75F, 1.0F);
+        g.drawString(font, count, -font.width(count), 0, 0xFFFFFF, true);
+        g.pose().popPose();
     }
 
     private static void drawHeader(GuiGraphics g, Font font, Header header, int y) {
@@ -239,6 +260,10 @@ final class PatternAccessPanel {
         if (line < 0 || !(rows.get(line) instanceof Patterns row)) return true;
         int col = columnAt(row, line, mx, my);
         if (col < 0) return true;
+        int slotIndex = row.slot(col);
+        // 与 WCWT 一致：汇总槽不是死格，点击落到该供应器的第一个空的实际槽位，收起后仍可把样板放回去。
+        if (slotIndex < 0) slotIndex = row.firstEmptySlot();
+        if (slotIndex < 0) return true;
 
         int action;
         if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE) {
@@ -249,7 +274,7 @@ final class PatternAccessPanel {
         } else {
             return true;
         }
-        menu.clickPattern(row.provider().id(), row.offset() + col, action);
+        menu.clickPattern(row.provider().id(), slotIndex, action);
         return true;
     }
 
@@ -285,9 +310,14 @@ final class PatternAccessPanel {
             g.renderComponentTooltip(font, header.group().tooltip(), mouseX, mouseY);
             return true;
         }
-        if (rows.get(line) instanceof Patterns row && menu.getCarried().isEmpty()) {
+        if (rows.get(line) instanceof Patterns row) {
             int col = columnAt(row, line, mx, my);
-            if (col >= 0 && !row.stack(col).isEmpty()) {
+            if (col >= 0 && row.summary(col)) {
+                g.renderTooltip(font, Component.translatable("gui.meprojector.pattern_access.hidden_slots",
+                        row.hiddenSlots()), mouseX, mouseY);
+                return true;
+            }
+            if (menu.getCarried().isEmpty() && col >= 0 && !row.stack(col).isEmpty()) {
                 g.renderTooltip(font, row.stack(col), mouseX, mouseY);
                 return true;
             }
@@ -326,8 +356,28 @@ final class PatternAccessPanel {
 
     private sealed interface Row permits Header, Patterns {}
     private record Header(PatternContainerGroup group, int count) implements Row {}
-    private record Patterns(Provider provider, int offset, int count) implements Row {
-        ItemStack stack(int col) { return provider.patterns().get(offset + col); }
+    private record Patterns(Provider provider, List<Integer> slots) implements Row {
+        int count() { return slots.size(); }
+        int slot(int col) { return slots.get(col); }
+        boolean summary(int col) { return slot(col) < 0; }
+        ItemStack stack(int col) {
+            int slot = slot(col);
+            return slot < 0 ? ItemStack.EMPTY : provider.patterns().get(slot);
+        }
+        /** 该供应器被折叠进汇总槽的空槽数量。 */
+        int hiddenSlots() {
+            int used = 0;
+            for (ItemStack stack : provider.patterns()) if (!stack.isEmpty()) used++;
+            return Math.max(0, provider.patterns().size() - used);
+        }
+        /** 汇总槽的点击目标：该供应器第一个空槽位；全部占满时返回 -1。 */
+        int firstEmptySlot() {
+            var stacks = provider.patterns();
+            for (int i = 0; i < stacks.size(); i++) {
+                if (stacks.get(i).isEmpty()) return i;
+            }
+            return -1;
+        }
     }
     private record PatternPreview(AEKey output, String inputNames, String outputNames) {}
 }
