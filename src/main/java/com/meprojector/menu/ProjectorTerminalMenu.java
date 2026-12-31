@@ -73,6 +73,7 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
 
     private static final String MODE_ACTION = "ProjectorWorkstation";
     private static final String PATTERN_VIEW_ACTION = "ProjectorPatternView";
+    private static final String INSERT_PATTERN_ACTION = "ProjectorInsertPattern";
     private static final int PROVIDER_INTERVAL = 10;
     // 仅共享本 tick 同一网络的机器列表，筛选、槽位与操作仍按菜单实时读取。
     private static final Map<IGrid, List<PatternContainer>> PROVIDER_CACHE = new IdentityHashMap<>();
@@ -90,6 +91,7 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
     private final Map<PatternContainer, ProviderTracker> patternProviders = new IdentityHashMap<>();
     private final Map<Long, ProviderTracker> providersById = new HashMap<>();
     private final Set<PatternContainer> pinnedProviders = Collections.newSetFromMap(new IdentityHashMap<>());
+    private final Set<Slot> hiddenSlots = Collections.newSetFromMap(new IdentityHashMap<>());
     private final ClientPatternList clientPatterns = new ClientPatternList();
     private long nextProviderId;
     private final EmbeddedWorkstations workstations;
@@ -144,11 +146,14 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
         var access = isServerSide() ? ContainerLevelAccess.create(player.level(), getBlockEntity().getBlockPos())
                 : ContainerLevelAccess.NULL;
         workstations = new EmbeddedWorkstations(playerInventory, access, this::getWorkstationMode, this::addSlot);
-        hideForeignSlots(player);
+        hideForeignSlots();
         registerClientAction(MODE_ACTION, WorkstationMode.class, this::selectWorkstation);
         registerClientAction(PATTERN_VIEW_ACTION, Boolean.class, value -> setPatternView(Boolean.TRUE.equals(value)));
         registerClientAction("ProjectorPatternClick", PatternClick.class, click -> {
             if (click != null) clickPattern(click.providerId(), click.slot(), click.action());
+        });
+        registerClientAction(INSERT_PATTERN_ACTION, PatternInsert.class, insert -> {
+            if (insert != null) insertPattern(insert.providerId(), insert.single());
         });
         registerClientAction("ProjectorShownProviders", ShowPatternProviders.class, this::setShownProviders);
         registerClientAction("ProjectorPatternQuickMove", PatternQuickMove.class, this::quickMovePattern);
@@ -165,24 +170,26 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
      * AE2 自己的 UPGRADE、TOOLBOX 槽只保留槽号和库存；像 Myotus 这类附属会在 MEStorageMenu 构造时
      * 追加自定义语义的槽位（如 MYO_UPGRADE_SLOT），它们不在 {@link #OWNED_SLOT_SEMANTICS} 里，
      * 默认停在 (0,0)，会盖在界面左上角（整合包里“多出来的升级槽”）。这里把所有不属于本界面的槽位
-     * 移出屏幕并停用；停用前服务器端槽里已有的物品先退回玩家，避免卡在看不见的槽里。
+     * 移出屏幕并停用。库存归工具或设备所有，打开菜单不得取出或退还其中的物品。
      */
-    private void hideForeignSlots(Player player) {
-        boolean serverSide = !player.level().isClientSide();
+    private void hideForeignSlots() {
         for (Slot slot : slots) {
             if (slot instanceof EmbeddedWorkstations.WorkSlot || slot instanceof EquipmentItemSlot) continue;
             if (OWNED_SLOT_SEMANTICS.contains(getSlotSemantic(slot))) continue;
-            if (serverSide) {
-                ItemStack stored = slot.getItem();
-                if (!stored.isEmpty()) {
-                    ItemStack taken = slot.remove(stored.getCount());
-                    if (!taken.isEmpty() && !player.getInventory().add(taken)) player.drop(taken, false);
-                }
-            }
+            hiddenSlots.add(slot);
             slot.x = -10000;
             slot.y = -10000;
             if (slot instanceof AppEngSlot aeSlot) aeSlot.setSlotEnabled(false);
         }
+    }
+
+    // 附属模组的普通 Slot 不一定支持 setSlotEnabled，服务端也要拒绝按槽号访问。
+    private boolean canUseSlot(Slot slot) {
+        return !hiddenSlots.contains(slot) && (!isEncodingSlot(slot) || canUseEncodingSlot(slot));
+    }
+
+    private boolean blockedSlot(int index) {
+        return index >= 0 && index < slots.size() && !canUseSlot(getSlot(index));
     }
 
     public WorkstationMode getWorkstationMode() { return workstationMode; }
@@ -320,23 +327,23 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
 
     @Override
     public boolean isValidForSlot(Slot slot, ItemStack stack) {
-        return (!isEncodingSlot(slot) || canUseEncodingSlot(slot)) && super.isValidForSlot(slot, stack);
+        return canUseSlot(slot) && super.isValidForSlot(slot, stack);
     }
 
     @Override
     public boolean canDragTo(Slot slot) {
-        return (!isEncodingSlot(slot) || canUseEncodingSlot(slot)) && super.canDragTo(slot);
+        return canUseSlot(slot) && super.canDragTo(slot);
     }
 
     @Override
     public void setFilter(int index, ItemStack stack) {
-        if (index >= 0 && index < slots.size() && isEncodingSlot(getSlot(index)) && !canUseEncodingSlot(getSlot(index))) return;
+        if (blockedSlot(index)) return;
         super.setFilter(index, stack);
     }
 
     @Override
     public void doAction(ServerPlayer player, InventoryAction action, int slot, long id) {
-        if (slot >= 0 && slot < slots.size() && isEncodingSlot(getSlot(slot)) && !canUseEncodingSlot(getSlot(slot))) return;
+        if (blockedSlot(slot)) return;
         super.doAction(player, action, slot, id);
     }
 
@@ -346,7 +353,8 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
         Slot firstSlot = getSlot(first);
         Slot secondSlot = getSlot(second);
         // AE2 的直接换位不会走真实工作台的点击校验或结果取出逻辑。
-        if (isEncodingSlot(firstSlot) || isEncodingSlot(secondSlot)
+        if (hiddenSlots.contains(firstSlot) || hiddenSlots.contains(secondSlot)
+                || isEncodingSlot(firstSlot) || isEncodingSlot(secondSlot)
                 || firstSlot instanceof EmbeddedWorkstations.WorkSlot || secondSlot instanceof EmbeddedWorkstations.WorkSlot) return;
         super.swapSlotContents(first, second);
     }
@@ -626,6 +634,34 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
         }
     }
 
+    /** 汇总格只表达插入意图，绝不按客户端快照中的槽号取出或交换。 */
+    public void insertPattern(long id, boolean single) {
+        if (isClientSide()) {
+            sendClientAction(INSERT_PATTERN_ACTION, new PatternInsert(id, single));
+            return;
+        }
+        if (!stillValid(getPlayer())) return;
+        var tracker = tracker(id);
+        if (tracker == null) return;
+        var carried = getCarried();
+        if (!carried.isEmpty() && PatternDetailsHelper.isEncodedPattern(carried)) {
+            var inventory = tracker.inventory;
+            int count = single ? 1 : carried.getCount();
+            for (int i = 0; i < inventory.size(); i++) {
+                if (!inventory.getStackInSlot(i).isEmpty() || !inventory.isItemValid(i, carried)) continue;
+                var remainder = inventory.insertItem(i, carried.copyWithCount(count), false);
+                int inserted = count - remainder.getCount();
+                if (inserted > 0) {
+                    setCarried(carried.copyWithCount(carried.getCount() - inserted));
+                    break;
+                }
+            }
+        }
+        // 另一玩家可能已占用最后一格，即便没有插入也要同步最新库存。
+        refreshProvider(tracker);
+        broadcastChanges();
+    }
+
     public void clickPattern(long id, int index, int action) {
         if (isClientSide()) { sendClientAction("ProjectorPatternClick", new PatternClick(id, index, action)); return; }
         if (!stillValid(getPlayer())) return;
@@ -705,7 +741,7 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
         if (move == null || move.providerIds() == null || !stillValid(getPlayer())
                 || move.slot() < 0 || move.slot() >= slots.size()) return;
         Slot source = getSlot(move.slot());
-        if (!isPlayerSideSlot(source) || !source.mayPickup(getPlayer())) return;
+        if (hiddenSlots.contains(source) || !isPlayerSideSlot(source) || !source.mayPickup(getPlayer())) return;
         ItemStack stack = source.getItem();
         if (stack.getCount() != 1) return;
         var details = PatternDetailsHelper.decodePattern(stack, getPlayer().level());
@@ -742,6 +778,7 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
     }
 
     public record PatternClick(long providerId, int slot, int action) {}
+    public record PatternInsert(long providerId, boolean single) {}
     public record PatternQuickMove(int slot, List<Long> providerIds) {}
 
     private static final class ProviderTracker {
@@ -782,7 +819,7 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
 
     @Override
     public void clicked(int slotId, int button, ClickType clickType, Player player) {
-        if (slotId >= 0 && slotId < slots.size() && isEncodingSlot(getSlot(slotId)) && !canUseEncodingSlot(getSlot(slotId))) return;
+        if (blockedSlot(slotId)) return;
         if (slotId >= 0 && slotId < slots.size() && getSlot(slotId) instanceof EmbeddedWorkstations.WorkSlot slot) {
             if (!slot.isActive() || !stillValid(player) || (slot.result && isClientSide())) return;
             if (slot.result && clickType == ClickType.SWAP) {
@@ -803,7 +840,7 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
                     ? workstations.quickMove(player, slot) : ItemStack.EMPTY;
         }
         Slot slot = getSlot(index);
-        if (isEncodingSlot(slot) && !canUseEncodingSlot(slot)) return ItemStack.EMPTY;
+        if (!canUseSlot(slot)) return ItemStack.EMPTY;
         if (!isClientSide() && isPlayerSideSlot(slot)) {
             // AE2 的 Shift 兜底会改第一个虚拟格，不区分面板或子模式；只保留真实槽的转移。
             return quickMoveFromPlayer(player, slot);
@@ -839,12 +876,13 @@ public class ProjectorTerminalMenu extends PatternEncodingTermMenu {
     @Override
     protected boolean isValidQuickMoveDestination(Slot slot, ItemStack stack, boolean fromPlayer) {
         // 背包 Shift 点击仍是「存入 ME」，不会把网络装不下的物品塞进工作台。
-        return !(slot instanceof EmbeddedWorkstations.WorkSlot) && super.isValidQuickMoveDestination(slot, stack, fromPlayer);
+        return !hiddenSlots.contains(slot) && !(slot instanceof EmbeddedWorkstations.WorkSlot)
+                && super.isValidQuickMoveDestination(slot, stack, fromPlayer);
     }
 
     @Override
     public boolean canTakeItemForPickAll(ItemStack stack, Slot slot) {
-        return (!isEncodingSlot(slot) || canUseEncodingSlot(slot))
+        return canUseSlot(slot)
                 && (!(slot instanceof EmbeddedWorkstations.WorkSlot work) || work.isActive() && !work.result)
                 && super.canTakeItemForPickAll(stack, slot);
     }

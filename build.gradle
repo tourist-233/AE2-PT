@@ -10,7 +10,27 @@ tasks.named('wrapper', Wrapper).configure {
 version = mod_version
 group = mod_group_id
 
+// 工坊（mcstudio）直接调用 gradlew：moddev 插件会在 apply 时注入 maven.neoforged.net，
+// 本机访问该域名会连接超时（neoform-runtime 等解析不到）。先清空注入的仓库，再显式加回：
+// ForgeCDN 镜像排最前面，后面保留本工程原有的 USTC / LWJGL / ModMaven / BlameJared / CurseMaven 配置。
+repositories.clear()
 repositories {
+    exclusiveContent {
+        forRepository { mavenCentral() }
+        filter { includeGroup 'junit'; includeGroup 'org.hamcrest' }
+    }
+    maven {
+        name = "MojangLibraries"
+        url = "https://libraries.minecraft.net/"
+    }
+    maven {
+        name = "ForgeCDN"
+        url = "https://neoforged.forgecdn.net/releases"
+    }
+    maven {
+        name = "ForgeCDNMojangMeta"
+        url = "https://neoforged.forgecdn.net/mojang-meta"
+    }
     // 容器内 maven.neoforged.net 只有 AAAA 记录且没有 IPv6 出口，USTC 的 bmclapi 镜像同步了
     // NeoForged 的 maven，放在最前面保证本地能解析；其它环境仍会命中官方仓库。
     maven {
@@ -72,14 +92,31 @@ java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 neoForge {
     version = project.neo_version
 
+    mods {
+        "${mod_id}" { sourceSet(sourceSets.main) }
+        terminalChecks {
+            sourceSet(sourceSets.main)
+            sourceSet(sourceSets.test)
+        }
+    }
+
     runs {
         client {
             client()
+            loadedMods = [neoForge.mods[mod_id]]
         }
 
         server {
             server()
             programArgument '--nogui'
+            loadedMods = [neoForge.mods[mod_id]]
+        }
+
+        gameTestServer {
+            type = 'gameTestServer'
+            loadedMods = [neoForge.mods.terminalChecks]
+            gameDirectory = layout.buildDirectory.dir('terminal-gametest')
+            systemProperty 'neoforge.enabledGameTestNamespaces', project.mod_id
         }
 
         configureEach {
@@ -88,11 +125,6 @@ neoForge {
         }
     }
 
-    mods {
-        "${mod_id}" {
-            sourceSet(sourceSets.main)
-        }
-    }
 }
 
 configurations {
@@ -100,6 +132,7 @@ configurations {
 }
 
 dependencies {
+    testImplementation 'junit:junit:4.13.2'
     compileOnly "mezz.jei:jei-1.21.1-common-api:${jei_version}"
 
     // AE2 是必需依赖：compileOnly 让模组 jar 不捆绑 AE2，runtimeOnly 让开发环境能跑。
@@ -146,4 +179,13 @@ sourceSets.test.compileClasspath += sourceSets.main.compileClasspath
 
 tasks.withType(JavaCompile).configureEach {
     options.encoding = 'UTF-8'
+}
+
+tasks.named('processResources', ProcessResources).configure {
+    exclude 'assets/meprojector/textures/guis/states.zip'
+}
+
+tasks.named('test', Test).configure {
+    useJUnit()
+    testLogging { events 'passed', 'failed' }
 }

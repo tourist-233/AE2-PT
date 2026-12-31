@@ -260,10 +260,14 @@ final class PatternAccessPanel {
         if (line < 0 || !(rows.get(line) instanceof Patterns row)) return true;
         int col = columnAt(row, line, mx, my);
         if (col < 0) return true;
-        int slotIndex = row.slot(col);
-        // 与 WCWT 一致：汇总槽不是死格，点击落到该供应器的第一个空的实际槽位，收起后仍可把样板放回去。
-        if (slotIndex < 0) slotIndex = row.firstEmptySlot();
-        if (slotIndex < 0) return true;
+        if (row.summary(col)) {
+            // 过期快照不能用作真实槽号；汇总格不支持取出、快捷转移或克隆。
+            if (!Screen.hasShiftDown() && !menu.getCarried().isEmpty()
+                    && (button == GLFW.GLFW_MOUSE_BUTTON_LEFT || button == GLFW.GLFW_MOUSE_BUTTON_RIGHT)) {
+                menu.insertPattern(row.provider().id(), button == GLFW.GLFW_MOUSE_BUTTON_RIGHT);
+            }
+            return true;
+        }
 
         int action;
         if (button == GLFW.GLFW_MOUSE_BUTTON_MIDDLE) {
@@ -274,7 +278,7 @@ final class PatternAccessPanel {
         } else {
             return true;
         }
-        menu.clickPattern(row.provider().id(), slotIndex, action);
+        menu.clickPattern(row.provider().id(), row.slot(col), action);
         return true;
     }
 
@@ -369,14 +373,6 @@ final class PatternAccessPanel {
             int used = 0;
             for (ItemStack stack : provider.patterns()) if (!stack.isEmpty()) used++;
             return Math.max(0, provider.patterns().size() - used);
-        }
-        /** 汇总槽的点击目标：该供应器第一个空槽位；全部占满时返回 -1。 */
-        int firstEmptySlot() {
-            var stacks = provider.patterns();
-            for (int i = 0; i < stacks.size(); i++) {
-                if (stacks.get(i).isEmpty()) return i;
-            }
-            return -1;
         }
     }
     private record PatternPreview(AEKey output, String inputNames, String outputNames) {}
